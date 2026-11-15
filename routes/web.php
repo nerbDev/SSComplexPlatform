@@ -36,6 +36,7 @@ use App\Http\Controllers\FeedbackController;
 // route to view admin dashboard
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/schedule', [DashboardController::class, 'schedule'])->name('dashboard.schedule'); // JSON for the day tabs
 
     // route to get posters view
     Route::resource('posters', PosterController::class)

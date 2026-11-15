@@ -3,281 +3,436 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Carbon\Carbon;
+use Illuminate\View\View;
 
+/**
+ * Admin dashboard (both admin types). Every figure is read from the database:
+ *  - the three stat cards (clients / appointments per barangay, appointments this week),
+ *  - the clickable week schedule,
+ *  - paid vs free-use overview,
+ *  - availability + occupancy for a chosen date (counts bookings, planned maintenance and blocked slots),
+ *  - a "needs your attention" list tailored to the admin's focus area, and recent activity from the audit trail.
+ *
+ * "Counted" appointments are every status except cancelled / rescheduled.
+ * Every query is guarded with Schema::hasTable()/hasColumn() so the page still renders on a fresh database.
+ */
 class DashboardController extends Controller
 {
-    /**
-     * Updated for the real schema introduced in Sprint 2 (see
-     * ReservationController/PaymentController):
-     *   - appointments.facility_id (FK to facilities) replaces the old
-     *     guessed `function_unit` string column.
-     *   - appointments.activity_title replaces the old `activity` column.
-     *   - appointments.status now uses the real pipeline:
-     *     pending -> verified -> payment_submitted -> receipt_confirmed ->
-     *     scheduled -> finished, with cancelled/rescheduled as branches.
-     *   - users.barangay is still assumed (nullable string) — not yet a
-     *     real column as far as this controller knows; guarded as before.
-     *
-     * Every query is still guarded with Schema::hasTable()/hasColumn() so
-     * the dashboard renders a clean zero-state before these tables/columns
-     * exist or are empty.
-     */
+    /** Appointments that still count as real demand / occupy a slot. */
+    private const COUNTED = ['pending', 'verified', 'payment_submitted', 'receipt_confirmed', 'form_submitted', 'scheduled', 'finished'];
 
-    /** Statuses that count as "occupying" a facility's time today. */
-    private const OCCUPYING_STATUSES = ['pending', 'verified', 'payment_submitted', 'receipt_confirmed', 'form_submitted', 'scheduled', 'finished'];
-
-    /** Facility accent colors for the dashboard cards — cosmetic only, not stored in the DB. */
     private const FACILITY_COLORS = ['var(--green-500)', 'var(--green-700)', 'var(--orange-500)', 'var(--ink-600)'];
 
-    public function index()
+    public function index(Request $request): View
     {
-        $hasAppointments = Schema::hasTable('appointments');
-        $hasFacilities = Schema::hasTable('facilities');
-        $hasBarangay = Schema::hasTable('users') && Schema::hasColumn('users', 'barangay');
+        $request->validate([
+            'date' => ['nullable', 'date'],
+            'week' => ['nullable', 'integer', 'between:-26,26'],
+        ]);
+
+        $asOf       = $request->filled('date') ? Carbon::parse($request->query('date'))->startOfDay() : Carbon::today();
+        $weekOffset = (int) $request->query('week', 0);
+        $weekStart  = Carbon::now()->startOfWeek()->addWeeks($weekOffset);
+        $selected   = $weekOffset === 0 ? Carbon::today() : $weekStart->copy();
+
+        $availability = $this->availability($asOf);
 
         return view('admin.dashboard', [
-            'clientsPerBarangay'      => $this->clientsPerBarangay($hasBarangay),
-            'appointmentsPerBarangay' => $this->appointmentsPerBarangay($hasAppointments, $hasBarangay),
-            'appointmentsThisWeek'    => $this->appointmentsThisWeek($hasAppointments),
-            'scheduleDays'            => $this->scheduleDays($hasAppointments),
-            'scheduleAppointments'    => $this->scheduleAppointments($hasAppointments, $hasFacilities),
-            'weekOverview'            => $this->weekOverview($hasAppointments),
-            'availableHours'          => $this->availableHours($hasAppointments, $hasFacilities),
-            'roomStatus'              => $this->roomStatus($hasAppointments, $hasFacilities),
-            'pendingReportsCount'     => 0,
+            'clientsPerBarangay'      => $this->clientsCard(),
+            'appointmentsPerBarangay' => $this->appointmentsCard(),
+            'appointmentsThisWeek'    => $this->appointmentsThisWeek(),
+            'scheduleDays'            => $this->scheduleDays($weekStart, $selected),
+            'scheduleAppointments'    => $this->scheduleFor($selected),
+            'scheduleDate'            => $selected->toDateString(),
+            'scheduleLabel'           => $selected->format('l, M j'),
+            'weekOffset'              => $weekOffset,
+            'weekLabel'               => $weekStart->format('M j') . ' – ' . $weekStart->copy()->endOfWeek()->format('M j'),
+            'weekOverview'            => $this->weekOverview(),
+            'availableHours'          => $availability,
+            'roomStatus'              => array_map(fn($u) => ['name' => $u['name'], 'percent' => $u['utilization']], $availability),
+            'asOfDate'                => $asOf->toDateString(),
+            'asOfLabel'               => $asOf->isToday() ? 'Today' : $asOf->format('M j'),
+            'attention'               => $this->attention(),
+            'recentActivity'          => $this->recentActivity(),
+            'pendingReportsCount'     => $this->openReportsCount(),
+            'scheduleUrl'             => route('admin.dashboard.schedule'),
         ]);
     }
 
-    private function clientsPerBarangay(bool $hasBarangay): array
+    /** JSON for the day tabs: the schedule of one date, without reloading the page. */
+    public function schedule(Request $request): JsonResponse
     {
-        if (!$hasBarangay) {
-            return ['total' => 0, 'trend' => 0, 'series' => [], 'top_barangay' => null];
-        }
+        $request->validate(['date' => ['required', 'date']]);
+        $date = Carbon::parse($request->query('date'))->startOfDay();
 
-        $total = DB::table('users')->where('role', 'client')->distinct()->count('id');
+        return response()->json([
+            'label' => $date->format('l, M j'),
+            'rows'  => $this->scheduleFor($date),
+        ]);
+    }
 
-        $byBarangay = DB::table('users')
-            ->where('role', 'client')
-            ->whereNotNull('barangay')
-            ->select('barangay', DB::raw('count(*) as total'))
-            ->groupBy('barangay')
-            ->orderByDesc('total')
-            ->limit(8)
-            ->get();
+    // ------------------------------------------------------------------ stat cards
+
+    private function clientsCard(): array
+    {
+        $clients  = fn() => DB::table('users')->where('role', 'client');
+        $hasCol   = Schema::hasColumn('users', 'barangay');
+
+        $thisMonth = $clients()->where('created_at', '>=', Carbon::now()->startOfMonth())->count();
+        $lastMonth = $clients()->whereBetween('created_at', [Carbon::now()->subMonth()->startOfMonth(), Carbon::now()->subMonth()->endOfMonth()])->count();
 
         return [
-            'total' => $total,
-            'trend' => 0, // wire up to last month's count once historical data exists
-            'series' => $this->toSparkline($byBarangay->pluck('total')->toArray()),
-            'top_barangay' => optional($byBarangay->first())->barangay,
+            'total'  => $clients()->count(),
+            'new'    => $thisMonth,
+            'trend'  => $this->pct($thisMonth, $lastMonth),
+            'series' => $this->weeklySeries(fn($s, $e) => $clients()->whereBetween('created_at', [$s, $e])->count()),
+            'top'    => $hasCol ? $this->topBarangays($clients(), 'barangay') : [],
+            'ready'  => $hasCol,
         ];
     }
 
-    private function appointmentsPerBarangay(bool $hasAppointments, bool $hasBarangay): array
+    private function appointmentsCard(): array
     {
-        if (!$hasAppointments || !$hasBarangay) {
-            return ['total' => 0, 'trend' => 0, 'series' => [], 'top_barangay' => null];
+        if (!Schema::hasTable('appointments')) {
+            return ['total' => 0, 'new' => 0, 'trend' => 0, 'series' => [], 'top' => [], 'ready' => false];
         }
 
-        $rows = DB::table('appointments')
-            ->join('users', 'users.id', '=', 'appointments.user_id')
-            ->whereNotNull('users.barangay')
-            ->select('users.barangay', DB::raw('count(*) as total'))
-            ->groupBy('users.barangay')
-            ->orderByDesc('total')
-            ->limit(8)
-            ->get();
+        $appts  = fn() => DB::table('appointments')->whereIn('status', self::COUNTED);
+        $hasCol = Schema::hasColumn('appointments', 'barangay');
+
+        $thisMonth = $appts()->where('created_at', '>=', Carbon::now()->startOfMonth())->count();
+        $lastMonth = $appts()->whereBetween('created_at', [Carbon::now()->subMonth()->startOfMonth(), Carbon::now()->subMonth()->endOfMonth()])->count();
 
         return [
-            'total' => $rows->sum('total'),
-            'trend' => 0,
-            'series' => $this->toSparkline($rows->pluck('total')->toArray()),
-            'top_barangay' => optional($rows->first())->barangay,
+            'total'  => $appts()->count(),
+            'new'    => $thisMonth,
+            'trend'  => $this->pct($thisMonth, $lastMonth),
+            'series' => $this->weeklySeries(fn($s, $e) => $appts()->whereBetween('created_at', [$s, $e])->count()),
+            'top'    => $hasCol ? $this->topBarangays($appts(), 'barangay') : [],
+            'ready'  => $hasCol,
         ];
     }
 
-    private function appointmentsThisWeek(bool $hasAppointments): array
+    private function appointmentsThisWeek(): array
     {
-        if (!$hasAppointments) {
+        if (!Schema::hasTable('appointments')) {
             return ['total' => 0, 'trend' => 0, 'series' => array_fill(0, 7, 0)];
         }
 
-        $startOfWeek = Carbon::now()->startOfWeek();
-        $endOfWeek = Carbon::now()->endOfWeek();
+        $start = Carbon::now()->startOfWeek();
+        $end   = Carbon::now()->endOfWeek();
+
+        $perDay = DB::table('appointments')->whereIn('status', self::COUNTED)
+            ->whereBetween('event_date', [$start->toDateString(), $end->toDateString()])
+            ->selectRaw('event_date as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd')->all();
 
         $series = [];
-        for ($d = $startOfWeek->copy(); $d->lte($endOfWeek); $d->addDay()) {
-            $series[] = DB::table('appointments')
-                ->whereDate('event_date', $d->toDateString())
-                ->count();
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $series[] = (int) ($perDay[$d->toDateString()] ?? 0);
         }
 
-        $prevWeekTotal = DB::table('appointments')
-            ->whereBetween('event_date', [
-                $startOfWeek->copy()->subWeek()->toDateString(),
-                $endOfWeek->copy()->subWeek()->toDateString(),
-            ])->count();
+        $prev = DB::table('appointments')->whereIn('status', self::COUNTED)
+            ->whereBetween('event_date', [$start->copy()->subWeek()->toDateString(), $end->copy()->subWeek()->toDateString()])->count();
 
         $total = array_sum($series);
-        $trend = $prevWeekTotal > 0 ? round((($total - $prevWeekTotal) / $prevWeekTotal) * 100) : 0;
 
-        return [
-            'total' => $total,
-            'trend' => $trend,
-            'series' => $this->toSparkline($series),
-        ];
+        return ['total' => $total, 'trend' => $this->pct($total, $prev), 'series' => $this->toSparkline($series)];
     }
 
-    private function scheduleDays(bool $hasAppointments): array
+    // ------------------------------------------------------------------ schedule (week tabs)
+
+    private function scheduleDays(Carbon $weekStart, Carbon $selected): array
     {
-        $labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        $startOfWeek = Carbon::now()->startOfWeek();
+        $counts = Schema::hasTable('appointments')
+            ? DB::table('appointments')->whereIn('status', self::COUNTED)
+                ->whereBetween('event_date', [$weekStart->toDateString(), $weekStart->copy()->endOfWeek()->toDateString()])
+                ->selectRaw('event_date as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd')->all()
+            : [];
 
         $days = [];
-        foreach ($labels as $i => $label) {
-            $date = $startOfWeek->copy()->addDays($i);
-            $count = $hasAppointments
-                ? DB::table('appointments')->whereDate('event_date', $date->toDateString())->count()
-                : 0;
-
+        for ($i = 0; $i < 7; $i++) {
+            $date = $weekStart->copy()->addDays($i);
             $days[] = [
-                'label' => $label,
-                'date' => $date->toDateString(),
-                'count' => $count,
-                'is_selected' => $date->isToday(),
+                'label'       => $date->format('D'),
+                'date'        => $date->toDateString(),
+                'count'       => (int) ($counts[$date->toDateString()] ?? 0),
+                'is_selected' => $date->isSameDay($selected),
+                'is_today'    => $date->isToday(),
             ];
         }
 
         return $days;
     }
 
-    private function scheduleAppointments(bool $hasAppointments, bool $hasFacilities): array
+    private function scheduleFor(Carbon $date): array
     {
-        if (!$hasAppointments || !$hasFacilities) {
+        if (!Schema::hasTable('appointments') || !Schema::hasTable('facilities')) {
             return [];
         }
 
-        $rows = DB::table('appointments')
+        return DB::table('appointments')
             ->join('users', 'users.id', '=', 'appointments.user_id')
             ->join('facilities', 'facilities.id', '=', 'appointments.facility_id')
-            ->whereDate('appointments.event_date', Carbon::today()->toDateString())
+            ->whereDate('appointments.event_date', $date->toDateString())
+            ->whereIn('appointments.status', self::COUNTED)
             ->orderBy('appointments.start_time')
-            ->select(
-                'appointments.start_time',
-                'appointments.activity_title',
-                'appointments.status',
-                'facilities.name as facility_name',
-                'users.first_name',
-                'users.last_name'
-            )
-            ->limit(10)
-            ->get();
+            ->limit(25)
+            ->get(['appointments.activity_title', 'appointments.status', 'appointments.start_time', 'appointments.end_time',
+                'facilities.name as facility_name', 'users.first_name', 'users.last_name'])
+            ->map(function ($row) {
+                $name     = trim($row->first_name . ' ' . $row->last_name);
+                $initials = collect(explode(' ', $name))->filter()->map(fn($p) => strtoupper(mb_substr($p, 0, 1)))->take(2)->implode('');
 
-        return $rows->map(function ($row) {
-            $name = trim($row->first_name . ' ' . $row->last_name);
-            $initials = collect(explode(' ', $name))->map(fn($p) => strtoupper(substr($p, 0, 1)))->take(2)->implode('');
-
-            return [
-                'time'         => Carbon::parse($row->start_time)->format('g:i A'),
-                'client_name'  => $name ?: 'Unnamed client',
-                'initials'     => $initials ?: '—',
-                'activity'     => $row->activity_title,
-                'unit'         => $row->facility_name,
-                'status'       => ucfirst(str_replace('_', ' ', $row->status)),
-                'status_class' => $this->statusPillClass($row->status),
-            ];
-        })->toArray();
+                return [
+                    'time'         => Carbon::parse($row->start_time)->format('g:i A') . ' – ' . Carbon::parse($row->end_time)->format('g:i A'),
+                    'client_name'  => $name ?: 'Unnamed client',
+                    'initials'     => $initials ?: '—',
+                    'activity'     => $row->activity_title,
+                    'unit'         => $row->facility_name,
+                    'status'       => ucfirst(str_replace('_', ' ', $row->status)),
+                    'status_class' => $this->statusPillClass($row->status),
+                ];
+            })->all();
     }
 
-    /**
-     * Maps the real status pipeline onto the dashboard's existing 3
-     * status-pill styles (confirmed / pending / completed). Swap this for
-     * a dedicated class per status once the Blade CSS grows to support them.
-     */
+    /** The dashboard has three pill styles: confirmed (green), pending (orange), completed (grey). */
     private function statusPillClass(string $status): string
     {
-        return match (strtolower($status)) {
+        return match ($status) {
             'verified', 'payment_submitted', 'receipt_confirmed', 'form_submitted', 'scheduled' => 'confirmed',
-            'finished', 'completed' => 'completed',
-            default => 'pending', // pending, cancelled, rescheduled
+            'finished'                                                                         => 'completed',
+            default                                                                            => 'pending',
         };
     }
 
-    private function weekOverview(bool $hasAppointments): array
+    private function weekOverview(): array
     {
-        if (!$hasAppointments) {
+        if (!Schema::hasTable('appointments')) {
             return ['total' => 0, 'paid' => 0, 'free_use' => 0, 'paid_pct' => 0, 'free_use_pct' => 0];
         }
 
-        $startOfWeek = Carbon::now()->startOfWeek();
-        $endOfWeek = Carbon::now()->endOfWeek();
+        $tracks = DB::table('appointments')->whereIn('status', self::COUNTED)
+            ->whereBetween('event_date', [Carbon::now()->startOfWeek()->toDateString(), Carbon::now()->endOfWeek()->toDateString()])
+            ->selectRaw('track, COUNT(*) as c')->groupBy('track')->pluck('c', 'track')->all();
 
-        $paid = DB::table('appointments')
-            ->whereBetween('event_date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()])
-            ->where('track', 'paid')->count();
-
-        $freeUse = DB::table('appointments')
-            ->whereBetween('event_date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()])
-            ->where('track', 'free_use')->count();
-
-        $total = $paid + $freeUse;
+        $paid    = (int) ($tracks['paid'] ?? 0);
+        $free    = (int) ($tracks['free_use'] ?? 0);
+        $total   = $paid + $free;
 
         return [
-            'total' => $total,
-            'paid' => $paid,
-            'free_use' => $freeUse,
-            'paid_pct' => $total > 0 ? round(($paid / $total) * 100) : 0,
-            'free_use_pct' => $total > 0 ? round(($freeUse / $total) * 100) : 0,
+            'total'        => $total,
+            'paid'         => $paid,
+            'free_use'     => $free,
+            'paid_pct'     => $total ? round($paid / $total * 100) : 0,
+            'free_use_pct' => $total ? round($free / $total * 100) : 0,
         ];
     }
 
-    private function availableHours(bool $hasAppointments, bool $hasFacilities): array
+    // ------------------------------------------------------------------ availability / occupancy
+
+    /**
+     * For each active facility on $date: hours taken by bookings, extra hours lost to planned maintenance
+     * or blocked slots, and what is left of the operating day. Overlaps are merged so nothing is counted twice.
+     */
+    private function availability(Carbon $date): array
     {
-        if (!$hasFacilities) {
+        if (!Schema::hasTable('facilities')) {
             return [];
         }
 
-        $facilities = DB::table('facilities')->where('is_active', true)->orderBy('name')->get();
-        $openHours = 12; // 8am–8pm; adjust once real operating hours are confirmed
+        $open   = (int) config('ssc.operating_hours.open', 8) * 60;
+        $close  = (int) config('ssc.operating_hours.close', 20) * 60;
+        $window = max(1, $close - $open);
 
-        return $facilities->map(function ($facility, $i) use ($hasAppointments, $openHours) {
-            $bookedHours = 0;
+        $events = Schema::hasTable('appointments')
+            ? DB::table('appointments')->whereDate('event_date', $date->toDateString())->whereIn('status', self::COUNTED)
+                ->get(['facility_id', 'start_time', 'end_time'])->groupBy('facility_id')
+            : collect();
 
-            if ($hasAppointments) {
-                $bookedHours = DB::table('appointments')
-                    ->where('facility_id', $facility->id)
-                    ->whereDate('event_date', Carbon::today()->toDateString())
-                    ->whereIn('status', self::OCCUPYING_STATUSES)
-                    ->get(['start_time', 'end_time'])
-                    ->sum(fn($row) => Carbon::parse($row->start_time)->diffInHours(Carbon::parse($row->end_time)));
-            }
+        $maintenance = Schema::hasTable('maintenance_schedules')
+            ? DB::table('maintenance_schedules')->whereDate('scheduled_date', $date->toDateString())->whereIn('status', ['scheduled', 'in_progress'])
+                ->get(['facility_id', 'start_time', 'end_time'])->groupBy('facility_id')
+            : collect();
 
-            $availableHours = max(0, $openHours - $bookedHours);
-            $utilization = $openHours > 0 ? min(100, round(($bookedHours / $openHours) * 100)) : 0;
+        $blocks = Schema::hasTable('unavailable_slots')
+            ? DB::table('unavailable_slots')->whereDate('date', $date->toDateString())->get()
+            : collect();
 
-            return [
-                'name' => $facility->name,
-                'capacity' => $facility->capacity,
-                'color' => self::FACILITY_COLORS[$i % count(self::FACILITY_COLORS)],
-                'booked_hours' => $bookedHours,
-                'available_hours' => $availableHours,
-                'utilization' => $utilization,
-                'status' => $availableHours > 0 ? 'Open' : 'Full',
-            ];
-        })->toArray();
+        return DB::table('facilities')->where('is_active', true)->orderBy('name')->get()->values()
+            ->map(function ($f, $i) use ($events, $maintenance, $blocks, $open, $close, $window) {
+                $eventIv = $events->get($f->id, collect())->map(fn($e) => [$this->minutes($e->start_time), $this->minutes($e->end_time)])->all();
+
+                $otherIv = $maintenance->get($f->id, collect())->map(fn($m) => [$this->minutes($m->start_time), $this->minutes($m->end_time)])->all();
+                foreach ($blocks as $b) {
+                    if ($b->unit !== null && $b->unit !== $f->name) {
+                        continue;
+                    }
+                    $otherIv[] = ($b->start_time === null && $b->end_time === null) ? [$open, $close] : [$this->minutes($b->start_time), $this->minutes($b->end_time)];
+                }
+
+                $booked = $this->mergedMinutes($eventIv, $open, $close);
+                $all    = $this->mergedMinutes(array_merge($eventIv, $otherIv), $open, $close);
+                $blockedExtra = $all - $booked;
+                $available    = $window - $all;
+
+                return [
+                    'name'            => $f->name,
+                    'capacity'        => (int) $f->capacity,
+                    'color'           => self::FACILITY_COLORS[$i % count(self::FACILITY_COLORS)],
+                    'booked_hours'    => round($booked / 60, 1),
+                    'blocked_hours'   => round($blockedExtra / 60, 1),
+                    'available_hours' => round($available / 60, 1),
+                    'utilization'     => min(100, (int) round($all / $window * 100)),
+                    'status'          => $available > 0 ? 'Open' : 'Full',
+                ];
+            })->all();
     }
 
-    private function roomStatus(bool $hasAppointments, bool $hasFacilities): array
+    private function mergedMinutes(array $intervals, int $lo, int $hi): int
     {
-        $hours = $this->availableHours($hasAppointments, $hasFacilities);
+        $clamped = [];
+        foreach ($intervals as [$s, $e]) {
+            $s = max($s, $lo);
+            $e = min($e, $hi);
+            if ($e > $s) {
+                $clamped[] = [$s, $e];
+            }
+        }
 
-        return array_map(fn($u) => [
-            'name' => $u['name'],
-            'percent' => $u['utilization'],
-        ], $hours);
+        usort($clamped, fn($a, $b) => $a[0] <=> $b[0]);
+
+        $total = 0; $curS = null; $curE = null;
+        foreach ($clamped as [$s, $e]) {
+            if ($curS === null) { $curS = $s; $curE = $e; continue; }
+            if ($s <= $curE) { $curE = max($curE, $e); }
+            else { $total += $curE - $curS; $curS = $s; $curE = $e; }
+        }
+
+        return $total + ($curS !== null ? $curE - $curS : 0);
+    }
+
+    private function minutes(string $time): int
+    {
+        [$h, $m] = array_map('intval', explode(':', $time));
+
+        return $h * 60 + $m;
+    }
+
+    // ------------------------------------------------------------------ attention + activity
+
+    /** Things waiting on an admin. Shared items first, then the ones for the admin's focus area. */
+    private function attention(): array
+    {
+        $items = [];
+        $has   = fn(string $t) => Schema::hasTable($t);
+
+        if ($has('appointments')) {
+            $items[] = ['label' => 'Ready to schedule', 'hint' => 'Payment or approval form confirmed', 'count' => DB::table('appointments')->whereIn('status', ['receipt_confirmed', 'form_submitted'])->count(),
+                'url' => route('admin.appointments.index'), 'tone' => 'warn'];
+
+            if ($has('staff_assignments')) {
+                $unstaffed = DB::table('appointments')->where('status', 'scheduled')
+                    ->whereBetween('event_date', [Carbon::today()->toDateString(), Carbon::now()->endOfWeek()->toDateString()])
+                    ->whereNotExists(fn($q) => $q->select(DB::raw(1))->from('staff_assignments as sa')
+                        ->whereColumn('sa.appointment_id', 'appointments.id')->where('sa.status', 'assigned'))
+                    ->count();
+
+                $items[] = ['label' => 'Scheduled events without staff', 'hint' => 'Today through Sunday', 'count' => $unstaffed, 'url' => route('admin.appointments.scheduled'), 'tone' => 'warn'];
+            }
+        }
+
+        $type = auth()->user()->admin_type ?? null;
+
+        if ($type === 'operation_building') {
+            if ($has('refunds')) {
+                $items[] = ['label' => 'Refunds awaiting a decision', 'hint' => 'Pending approval', 'count' => DB::table('refunds')->where('status', 'pending')->count(), 'url' => route('admin.ob.refunds.index', ['status' => 'pending']), 'tone' => 'warn'];
+                $items[] = ['label' => 'Approved refunds to release', 'hint' => 'Paid back on-site', 'count' => DB::table('refunds')->where('status', 'approved')->count(), 'url' => route('admin.ob.refunds.index', ['status' => 'approved']), 'tone' => 'info'];
+            }
+            if ($has('incident_reports')) {
+                $items[] = ['label' => 'Damage reports to review', 'hint' => 'Open or under review', 'count' => DB::table('incident_reports')->whereIn('status', ['open', 'under_review'])->count(), 'url' => route('admin.ob.damaged-items.index'), 'tone' => 'warn'];
+            }
+        }
+
+        if ($type === 'sports_activity') {
+            if ($has('maintenance_reports')) {
+                $items[] = ['label' => 'Open facility issues', 'hint' => DB::table('maintenance_reports')->whereIn('status', ['open', 'in_progress'])->where('severity', 'high')->count() . ' high severity', 'count' => DB::table('maintenance_reports')->whereIn('status', ['open', 'in_progress'])->count(), 'url' => route('admin.sa.maintenance.index', ['tab' => 'issues']), 'tone' => 'warn'];
+            }
+            if ($has('maintenance_schedules')) {
+                $items[] = ['label' => 'Overdue maintenance', 'hint' => 'Scheduled date has passed', 'count' => DB::table('maintenance_schedules')->where('status', 'scheduled')->whereDate('scheduled_date', '<', Carbon::today()->toDateString())->count(), 'url' => route('admin.sa.maintenance.index'), 'tone' => 'warn'];
+            }
+        }
+
+        return $items;
+    }
+
+    private function recentActivity(): array
+    {
+        if (!Schema::hasTable('audit_logs')) {
+            return [];
+        }
+
+        return DB::table('audit_logs')->leftJoin('users', 'users.id', '=', 'audit_logs.user_id')
+            ->orderByDesc('audit_logs.created_at')->orderByDesc('audit_logs.id')->limit(8)
+            ->get(['audit_logs.action', 'audit_logs.description', 'audit_logs.created_at', 'users.first_name', 'users.last_name'])
+            ->map(fn($l) => [
+                'who'  => trim(($l->first_name ?? '') . ' ' . ($l->last_name ?? '')) ?: 'System',
+                'text' => $l->description ?: ucfirst(str_replace(['.', '_'], ' ', $l->action)),
+                'when' => Carbon::parse($l->created_at)->diffForHumans(),
+            ])->all();
+    }
+
+    /** Staff-filed issues + incidents still open — shown as the sidebar "Reports" badge. */
+    private function openReportsCount(): int
+    {
+        $n = 0;
+
+        if (Schema::hasTable('maintenance_reports')) {
+            $n += DB::table('maintenance_reports')->whereIn('status', ['open', 'in_progress'])->count();
+        }
+        if (Schema::hasTable('incident_reports')) {
+            $n += DB::table('incident_reports')->whereIn('status', ['open', 'under_review'])->count();
+        }
+
+        return $n;
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** Top three barangays (for the stat cards) with a bar width relative to the largest. */
+    private function topBarangays($query, string $column): array
+    {
+        $rows = (clone $query)->whereNotNull($column)->where($column, '!=', '')
+            ->select($column . ' as name', DB::raw('COUNT(*) as c'))->groupBy($column)->orderByDesc('c')->limit(3)->get();
+
+        $max = $rows->max('c') ?: 1;
+
+        return $rows->map(fn($r) => ['name' => $r->name, 'count' => (int) $r->c, 'pct' => (int) round($r->c / $max * 100)])->all();
+    }
+
+    /** Eight weekly buckets, oldest first, scaled 0–100 for the sparkline. */
+    private function weeklySeries(callable $count): array
+    {
+        $values = [];
+        for ($i = 7; $i >= 0; $i--) {
+            $start = Carbon::now()->startOfWeek()->subWeeks($i);
+            $values[] = (int) $count($start, $start->copy()->endOfWeek());
+        }
+
+        return $this->toSparkline($values);
+    }
+
+    private function pct(int $current, int $previous): int
+    {
+        if ($previous > 0) {
+            return (int) round((($current - $previous) / $previous) * 100);
+        }
+
+        return $current > 0 ? 100 : 0;
     }
 
     private function toSparkline(array $values): array
@@ -285,7 +440,9 @@ class DashboardController extends Controller
         if (empty($values)) {
             return [];
         }
+
         $max = max($values) ?: 1;
+
         return array_map(fn($v) => (int) round(($v / $max) * 100), $values);
     }
 }

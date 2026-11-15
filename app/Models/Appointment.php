@@ -19,6 +19,7 @@ class Appointment extends Model
         'approval_form_path', 'approval_form_submitted_at', 'approval_form_submitted_by',
         'notes', 'verified_by', 'verified_at',
         'cancelled_at', 'cancelled_by', 'cancelled_by_role', 'cancellation_reason',
+        'barangay',
     ];
 
     protected $casts = [
