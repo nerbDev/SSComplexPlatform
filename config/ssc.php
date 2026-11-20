@@ -45,6 +45,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email notifications
+    |--------------------------------------------------------------------------
+    | status_emails: email the client whenever their booking is received or its status changes.
+    | Set SSC_STATUS_EMAILS=false in .env to pause them (e.g. while testing without mail set up).
+    */
+    'notifications' => [
+        'status_emails' => env('SSC_STATUS_EMAILS', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Post-event feedback emails (php artisan feedback:send)
     |--------------------------------------------------------------------------
     */

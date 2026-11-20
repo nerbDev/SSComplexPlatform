@@ -208,6 +208,8 @@
             font-size:14px;font-weight:800;color:#fff;
             box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
         }
+        .avatar{overflow:hidden;}
+        .avatar img{width:100%;height:100%;object-fit:cover;display:block;}
         .user-chip .u-info{flex:1;min-width:0;}
         .user-chip .u-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
         .user-chip .u-id{font-size:11px;color:rgba(234,246,240,.6);}
@@ -386,9 +388,11 @@
     </div>
 
     <div class="sidebar-bottom">
-        <a class="nav-item"><span class="ic">⚙</span> Settings</a>
+        <a class="nav-item {{ request()->routeIs('staff.settings*') ? 'active' : '' }}" href="{{ route('staff.settings.edit') }}"><span class="ic">⚙</span> Settings</a>
         <div class="user-chip">
-            <div class="avatar">{{ strtoupper(substr(auth()->user()->first_name ?? 'S', 0, 1)) }}</div>
+            <div class="avatar">
+                @if(auth()->user()->avatar_path)<img src="{{ asset('storage/' . ltrim(auth()->user()->avatar_path, '/')) }}" alt="">@else{{ strtoupper(substr(auth()->user()->first_name ?? 'S', 0, 1)) }}@endif
+            </div>
             <div class="u-info">
                 <div class="u-name">{{ auth()->user()->first_name ?? 'Staff' }}</div>
                 <div class="u-id">#{{ auth()->user()->id ?? '0000' }}</div>

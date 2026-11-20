@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AccountSettingsController;
+use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\PasswordOtpController;
 use App\Http\Controllers\LandingController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\DashboardController;
@@ -195,6 +198,19 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->grou
     Route::post('/visitors/{visitor}/signout', [StaffVisitorLogController::class, 'signOut'])->name('visitors.signout');
 });
 
+// Account Settings — the same controller for every role; each user only ever sees and edits their OWN account
+// (there is no user id in these URLs). Names: admin.settings.edit, staff.settings.edit, client.settings.edit, …
+foreach (['admin', 'staff', 'client'] as $accountRole) {
+    Route::middleware(['auth', "role:{$accountRole}"])->prefix($accountRole)->name("{$accountRole}.")->group(function () {
+        Route::get('/settings', [AccountSettingsController::class, 'edit'])->name('settings.edit');
+        Route::put('/settings/profile', [AccountSettingsController::class, 'updateProfile'])->name('settings.profile');
+        Route::post('/settings/avatar', [AccountSettingsController::class, 'updateAvatar'])->name('settings.avatar');
+        Route::delete('/settings/avatar', [AccountSettingsController::class, 'removeAvatar'])->name('settings.avatar.remove');
+        Route::put('/settings/password', [AccountSettingsController::class, 'updatePassword'])->middleware('throttle:6,1')->name('settings.password');
+        Route::get('/settings/export', [AccountSettingsController::class, 'export'])->name('settings.export');
+    });
+}
+
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 // Walk-in display monitor (lobby screen): public, read-only. Optional ?key= via SSC_KIOSK_KEY.
@@ -210,3 +226,11 @@ Route::get('/account', [AuthController::class, 'show'])->name('account.show');
 Route::post('/account/login', [AuthController::class, 'login'])->name('account.login');
 Route::post('/account/register', [AuthController::class, 'register'])->name('account.register');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Continue with Google (sign-in and sign-up share it)
+Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+
+// Forgot password: emailed one-time code (used by the modal on the sign-in page)
+Route::post('/account/password/otp', [PasswordOtpController::class, 'send'])->middleware('throttle:6,1')->name('password.otp.send');
+Route::post('/account/password/reset', [PasswordOtpController::class, 'reset'])->middleware('throttle:10,1')->name('password.otp.reset');

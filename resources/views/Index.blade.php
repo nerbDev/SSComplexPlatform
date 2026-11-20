@@ -469,6 +469,69 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
     .ssc-auth-container { min-height: 0; }
 }
 
+/* ==========================================================================
+   Forgot password modal (emailed one-time code)
+   ========================================================================== */
+.ssc-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    background: rgba(11, 27, 44, 0.68);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+.ssc-modal.is-open { display: flex; }
+.ssc-modal [hidden] { display: none !important; }
+
+.ssc-modal__card {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 20px;
+    padding: 2rem 1.75rem 1.75rem;
+    background: rgba(16, 38, 63, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    color: #fff;
+}
+.ssc-modal__card h3 { font-size: 1.4rem; font-weight: 600; margin-bottom: 0.4rem; }
+.ssc-modal__lead { color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.25rem; }
+.ssc-modal__close {
+    position: absolute;
+    top: 0.8rem;
+    right: 0.9rem;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 1.3rem;
+    line-height: 1;
+    background: rgba(255, 255, 255, 0.1);
+    transition: background 0.2s ease;
+}
+.ssc-modal__close:hover { background: rgba(255, 255, 255, 0.2); }
+.ssc-modal__msg { font-size: 0.82rem; margin: 0 0 0.9rem; min-height: 1.1em; }
+.ssc-modal__msg.is-error { color: #ffb4a3; }
+.ssc-modal__msg.is-ok { color: #9be8c3; }
+.ssc-otp { letter-spacing: 0.55em; text-align: center; font-size: 1.35rem !important; font-weight: 600; }
+.ssc-link-btn { color: var(--amber); font-size: 0.85rem; font-weight: 500; }
+.ssc-link-btn:disabled { color: rgba(255, 255, 255, 0.4); cursor: default; }
+.ssc-modal__row { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; }
+.ssc-modal__done { text-align: center; padding: 0.5rem 0 0; }
+.ssc-modal__tick {
+    width: 3.2rem; height: 3.2rem; margin: 0 auto 1rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(31, 174, 116, 0.25); border: 1px solid rgba(31, 174, 116, 0.6); font-size: 1.5rem;
+}
+
 </style>
 
 <!DOCTYPE html>
@@ -538,7 +601,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
                                 <input type="checkbox" name="remember" style="width:auto;">
                                 Remember me
                             </label>
-                            <a href="#">Forgot password?</a>
+                            <a href="#" id="forgotLink">Forgot password?</a>
                         </div>
 
                         <button type="submit" class="ssc-auth-submit">Sign In</button>
@@ -547,7 +610,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
                     <div class="ssc-auth-or" role="separator"><span>or</span></div>
 
-                    <button type="button" class="ssc-auth-google" data-provider="google">
+                    <a href="{{ route('auth.google') }}" class="ssc-auth-google">
                         <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
                             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
                             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -555,7 +618,11 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
                             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                         </svg>
                         <span>Continue with Google</span>
-                    </button>
+                    </a>
+
+                    @if(session('auth_error'))
+                        <p class="ssc-field-error" style="text-align:center;margin:0.75rem 0 0;">{{ session('auth_error') }}</p>
+                    @endif
 
                     <p class="ssc-auth-switch">
                         New here? <button type="button" data-toggle="signup">Create an account</button>
@@ -625,7 +692,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
                     <div class="ssc-auth-or" role="separator"><span>or</span></div>
 
-                    <button type="button" class="ssc-auth-google" data-provider="google">
+                    <a href="{{ route('auth.google') }}" class="ssc-auth-google">
                         <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
                             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
                             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -633,7 +700,11 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
                             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                         </svg>
                         <span>Continue with Google</span>
-                    </button>
+                    </a>
+
+                    @if(session('auth_error'))
+                        <p class="ssc-field-error" style="text-align:center;margin:0.75rem 0 0;">{{ session('auth_error') }}</p>
+                    @endif
 
                     <p class="ssc-auth-switch">
                         Already have an account? <button type="button" data-toggle="signin">Sign in</button>
@@ -660,6 +731,58 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
         </div>
     </div>
 
+    <!-- Forgot password (one-time code by email) -->
+    <div class="ssc-modal" id="fpModal" aria-hidden="true">
+        <div class="ssc-modal__card" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
+            <button type="button" class="ssc-modal__close" id="fpClose" aria-label="Close">&times;</button>
+
+            <div id="fpStep1">
+                <h3 id="fpTitle">Forgot your password?</h3>
+                <p class="ssc-modal__lead">Enter the email address you registered with. We'll email you a 6-digit code to reset your password.</p>
+                <form id="fpForm1" novalidate>
+                    <div class="ssc-field">
+                        <label for="fpEmail">Email address</label>
+                        <input type="email" id="fpEmail" placeholder="you@gmail.com" autocomplete="email" required>
+                    </div>
+                    <p class="ssc-modal__msg is-error" id="fpMsg1"></p>
+                    <button type="submit" class="ssc-auth-submit" id="fpSend">Send code</button>
+                </form>
+            </div>
+
+            <div id="fpStep2" hidden>
+                <h3>Check your email</h3>
+                <p class="ssc-modal__lead" id="fpSent">We sent a 6-digit code.</p>
+                <form id="fpForm2" novalidate>
+                    <div class="ssc-field">
+                        <label for="fpCode">6-digit code</label>
+                        <input type="text" id="fpCode" class="ssc-otp" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••••" autocomplete="one-time-code" required>
+                    </div>
+                    <div class="ssc-field">
+                        <label for="fpPass">New password</label>
+                        <input type="password" id="fpPass" placeholder="At least 8 characters" autocomplete="new-password" required>
+                    </div>
+                    <div class="ssc-field">
+                        <label for="fpPass2">Confirm new password</label>
+                        <input type="password" id="fpPass2" placeholder="Re-enter password" autocomplete="new-password" required>
+                    </div>
+                    <p class="ssc-modal__msg is-error" id="fpMsg2"></p>
+                    <button type="submit" class="ssc-auth-submit" id="fpReset">Reset password</button>
+                    <div class="ssc-modal__row">
+                        <button type="button" class="ssc-link-btn" id="fpResend" disabled>Resend code</button>
+                        <button type="button" class="ssc-link-btn" id="fpChange">Use a different email</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="fpStep3" hidden class="ssc-modal__done">
+                <div class="ssc-modal__tick">✔</div>
+                <h3>Password updated</h3>
+                <p class="ssc-modal__lead">You can now sign in with your new password.</p>
+                <button type="button" class="ssc-auth-submit" id="fpDone">Back to sign in</button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>
 
@@ -682,4 +805,140 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
             });
         });
     });
+</script>
+
+<script>
+    (function () {
+        const CSRF = @json(csrf_token());
+        const URLS = { send: @json(route('password.otp.send')), reset: @json(route('password.otp.reset')) };
+        const $ = (id) => document.getElementById(id);
+
+        const modal = $('fpModal');
+        const steps = { 1: $('fpStep1'), 2: $('fpStep2'), 3: $('fpStep3') };
+        let email = '';
+        let cooldownTimer = null;
+
+        function show(n) { Object.keys(steps).forEach((k) => { steps[k].hidden = Number(k) !== n; }); }
+
+        function setMsg(el, text, ok) {
+            el.textContent = text || '';
+            el.classList.toggle('is-ok', !!ok);
+            el.classList.toggle('is-error', !ok);
+        }
+
+        async function post(url, body) {
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF },
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 429) return { ok: false, message: 'Too many attempts. Please wait a minute and try again.' };
+                if (!res.ok) {
+                    const first = data.errors ? Object.values(data.errors)[0][0] : null;
+                    return { ok: false, message: first || data.message || 'Something went wrong. Please try again.' };
+                }
+                return { ok: true, data };
+            } catch (e) {
+                return { ok: false, message: 'Couldn\'t reach the server. Check your connection and try again.' };
+            }
+        }
+
+        function startCooldown(seconds) {
+            const btn = $('fpResend');
+            clearInterval(cooldownTimer);
+            let left = seconds;
+            btn.disabled = true;
+            const tick = () => {
+                if (left <= 0) { clearInterval(cooldownTimer); btn.disabled = false; btn.textContent = 'Resend code'; return; }
+                btn.textContent = 'Resend code (' + left + 's)';
+                left--;
+            };
+            tick();
+            cooldownTimer = setInterval(tick, 1000);
+        }
+
+        function openModal(e) {
+            if (e) e.preventDefault();
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+            show(1);
+            setMsg($('fpMsg1'), '');
+            const typed = $('signinEmail') ? $('signinEmail').value : '';
+            if (typed) $('fpEmail').value = typed;
+            setTimeout(() => $('fpEmail').focus(), 60);
+        }
+
+        function closeModal() {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            clearInterval(cooldownTimer);
+        }
+
+        async function sendCode() {
+            const value = $('fpEmail').value.trim();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setMsg($('fpMsg1'), 'Enter a valid email address.'); return false; }
+
+            $('fpSend').disabled = true;
+            $('fpSend').textContent = 'Sending…';
+            const r = await post(URLS.send, { email: value });
+            $('fpSend').disabled = false;
+            $('fpSend').textContent = 'Send code';
+
+            if (!r.ok) { setMsg($('fpMsg1'), r.message); return false; }
+
+            email = value;
+            $('fpSent').textContent = r.data.message;
+            show(2);
+            setMsg($('fpMsg2'), '');
+            $('fpCode').value = '';
+            startCooldown(r.data.cooldown || 60);
+            setTimeout(() => $('fpCode').focus(), 60);
+            return true;
+        }
+
+        $('forgotLink').addEventListener('click', openModal);
+        $('fpClose').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal(); });
+
+        $('fpForm1').addEventListener('submit', (e) => { e.preventDefault(); sendCode(); });
+
+        $('fpCode').addEventListener('input', () => { $('fpCode').value = $('fpCode').value.replace(/\D/g, '').slice(0, 6); });
+
+        $('fpResend').addEventListener('click', async () => {
+            $('fpEmail').value = email;
+            const ok = await sendCode();
+            if (ok) setMsg($('fpMsg2'), 'A new code was sent.', true);
+        });
+
+        $('fpChange').addEventListener('click', () => { clearInterval(cooldownTimer); show(1); $('fpEmail').focus(); });
+
+        $('fpForm2').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const code = $('fpCode').value, p1 = $('fpPass').value, p2 = $('fpPass2').value;
+            if (code.length !== 6) { setMsg($('fpMsg2'), 'Enter the 6-digit code from the email.'); return; }
+            if (p1.length < 8) { setMsg($('fpMsg2'), 'Your new password needs at least 8 characters.'); return; }
+            if (p1 !== p2) { setMsg($('fpMsg2'), 'The two passwords don\'t match.'); return; }
+
+            $('fpReset').disabled = true;
+            $('fpReset').textContent = 'Saving…';
+            const r = await post(URLS.reset, { email: email, code: code, password: p1, password_confirmation: p2 });
+            $('fpReset').disabled = false;
+            $('fpReset').textContent = 'Reset password';
+
+            if (!r.ok) { setMsg($('fpMsg2'), r.message); return; }
+            clearInterval(cooldownTimer);
+            show(3);
+        });
+
+        $('fpDone').addEventListener('click', () => {
+            closeModal();
+            const container = $('authContainer');
+            if (container) container.classList.remove('is-signup');
+            if ($('signinEmail')) { $('signinEmail').value = email; }
+            if ($('signinPassword')) { $('signinPassword').value = ''; $('signinPassword').focus(); }
+        });
+    })();
 </script>

@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
@@ -100,6 +101,10 @@ class AuthController extends Controller
             'password'     => Hash::make($data['password']),
             'role'         => 'client',
         ]);
+
+        if (Schema::hasColumn('users', 'password_set_at')) {
+            $user->forceFill(['password_set_at' => now()])->save(); // they chose this password themselves
+        }
 
         Auth::login($user);
 
