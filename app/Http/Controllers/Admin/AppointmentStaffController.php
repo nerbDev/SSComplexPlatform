@@ -20,7 +20,7 @@ use Illuminate\View\View;
  *                so the admin can come back any time and add/cancel staff.
  *  - assign():   adds a staff member (re-activates a previously cancelled one).
  *  - unassign(): cancels the assignment (row is kept, status = cancelled).
- *
+ *  
  * Uses the existing staff_assignments pivot (appointment_id, staff_id,
  * start_time, end_time, status). Status values used here:
  *   'assigned'  -> active assignment

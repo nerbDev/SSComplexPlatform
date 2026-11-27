@@ -227,7 +227,7 @@
                 </div>
                 <div class="field">
                     <label>Expected Attendees</label>
-                    <input type="number" name="expected_attendees" min="1" value="{{ old('expected_attendees') }}">
+                    <input type="number" name="expected_attendees" min="1" required value="{{ old('expected_attendees') }}">
                 </div>
             </div>
         </div>

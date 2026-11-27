@@ -32,13 +32,13 @@
         <div class="summary-row"><span class="muted-label">Ingress (after event)</span><span>₱{{ number_format($ingressAfter, 2) }}</span></div>
         <div class="summary-row"><span class="muted-label">Total</span><span>₱{{ number_format($total, 2) }}</span></div>
         <div class="summary-row total">
-            <span>{{ $appointment->booking_type === 'room_reservation' ? "Downpayment ({$downpaymentPercent}%)" : 'Full payment due now' }}</span>
+            <span>PAY BALANCE: </span>
             <span>₱{{ number_format($downpayment, 2) }}</span>
         </div>
-        @if($appointment->booking_type === 'room_reservation')
+        @if($appointment->booking_type === 'appointment')
             <div class="summary-row">
-                <span class="muted-label">Remaining balance — due {{ $balanceDueDate ? $balanceDueDate->format('M j, Y') : 'to be announced' }}</span>
-                <span>₱{{ number_format($balance, 2) }}</span>
+                <span class="muted-label">TO: 09XXXXXXXX </span>
+                <span>NAME: SSC ACCOUNTING</span>
             </div>
         @endif
     </div>

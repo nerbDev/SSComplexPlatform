@@ -842,7 +842,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
                         no more shuttling between the complex and the municipal office.
                     </p>
                     <div class="ssc-hero__actions">
-                        <a href="#" class="ssc-btn ssc-btn--primary">Start a Booking</a>
+                        <a href="{{ route('account.show', ['mode' => 'signup']) }}"  class="ssc-btn ssc-btn--primary">Start a Booking</a>
                         <button class="ssc-btn ssc-btn--ghost" data-target="facilities">See what's inside</button>
                     </div>
                 </div>

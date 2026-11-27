@@ -18,7 +18,7 @@ class AppointmentStatusMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Appointment $appointment, public ?string $from = null)
+    public function __construct(public Appointment $appointment, public ?string $fromStatus = null)
     {
     }
 
@@ -31,7 +31,7 @@ class AppointmentStatusMail extends Mailable
     {
         return new Content(view: 'emails.appointment-status', with: [
             'c'      => self::copy($this->appointment),
-            'labels' => [$this->from ? ucfirst(str_replace('_', ' ', $this->from)) : null, ucfirst(str_replace('_', ' ', $this->appointment->status))],
+            'labels' => [$this->fromStatus ? ucfirst(str_replace('_', ' ', $this->fromStatus)) : null, ucfirst(str_replace('_', ' ', $this->appointment->status))],
         ]);
     }
 

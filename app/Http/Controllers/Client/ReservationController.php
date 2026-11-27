@@ -140,12 +140,12 @@ class ReservationController extends Controller
             'contact_number'     => ['required', 'string', 'max:20'],
             'barangay'           => ['required', 'string', 'max:100'],
             'activity_title'     => ['required', 'string', 'max:255'],
-            'expected_attendees' => ['nullable', 'integer', 'min:1'],
+            'expected_attendees' => ['integer', 'min:1', 'required'],
 
             'facility_id' => ['required', 'exists:facilities,id'],
-            'aircon'      => ['nullable', 'boolean'],
+            'aircon'      => ['required', 'boolean'],
             // free_use skips billing entirely — no rate mode to pick
-            'rate_type'   => ['required_unless:booking_type,free_use', 'nullable', 'in:first_3_hours,succeeding_hour,whole_day,per_hour'],
+            'rate_type'   => ['required_unless:booking_type,free_use', 'required', 'in:first_3_hours,succeeding_hour,whole_day,per_hour'],
             'event_date'  => ['required', 'date', 'after_or_equal:today'],
             'start_time'  => ['required', 'date_format:H:i'],
             'end_time'    => ['required', 'date_format:H:i', 'after:start_time'],
