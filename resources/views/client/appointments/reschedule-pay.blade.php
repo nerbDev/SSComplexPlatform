@@ -42,6 +42,10 @@
         <div class="summary-row"><span class="muted-label">Total booking value</span><span>₱{{ number_format($fee->base_total, 2) }}</span></div>
         <div class="summary-row"><span class="muted-label">Rescheduling fee rate</span><span>{{ $fee->fee_percent }}%</span></div>
         <div class="summary-row total"><span>Fee due now</span><span>₱{{ number_format($fee->fee_amount, 2) }}</span></div>
+        <div class="summary-row total">
+             <span>PAY HERE: 09XXXXXXXXX </span>
+             <span>NAME: SSC ACCOUNTING</span>
+        </div>
     </div>
 
     <div class="note-chip">

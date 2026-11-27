@@ -52,9 +52,9 @@
         @csrf
 
         <div class="field">
-            <label>Upload your proof of payment (optional)</label>
-            <input type="file" name="proof_of_payment" accept="image/*,.pdf">
-            <div class="field-hint">A screenshot or photo of your GCash transaction, if you'd like to attach one alongside the generated receipt.</div>
+            <label>Upload your proof of payment</label>
+            <input type="file" name="proof_of_payment" accept="image/*,.pdf" required >
+            <div class="field-hint">A screenshot or photo of your GCash transaction, attach one alongside the generated receipt.</div>
             @error('proof_of_payment')<div class="field-error">{{ $message }}</div>@enderror
         </div>
 
