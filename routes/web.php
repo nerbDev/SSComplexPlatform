@@ -35,6 +35,7 @@ use App\Http\Controllers\Staff\InventoryController as StaffInventoryController;
 use App\Http\Controllers\Staff\VisitorLogController as StaffVisitorLogController;
 use App\Http\Controllers\KioskController;
 use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\AppointmentPrintController;
 
 // route to view admin dashboard
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
@@ -165,6 +166,10 @@ Route::middleware(['auth', 'role:client'])->prefix('client')->name('client.')->g
 
     // "Give feedback" on a finished event: makes sure a personal feedback link exists, then opens it.
     Route::get('/appointments/{appointment}/feedback', [FeedbackController::class, 'start'])->name('appointments.feedback');
+
+    // routes for printing services
+    Route::get('/appointments/print', [AppointmentPrintController::class, 'all'])->name('appointments.print-all');
+    Route::get('/appointments/{appointment}/print', [AppointmentPrintController::class, 'show'])->name('appointments.print');
 });
 
 

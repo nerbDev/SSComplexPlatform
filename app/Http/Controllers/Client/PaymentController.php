@@ -144,6 +144,7 @@ class PaymentController extends Controller
                 'cancellation_refund_percent' => ReservationController::CANCELLATION_REFUND_PERCENT,
                 'gcash_reference'             => $request->input('gcash_reference'),
                 'status'                      => 'submitted', // client says they paid; staff/admin still verifies the actual GCash transaction
+                'paid_at'                     => now(),
             ]);
 
             // generate the official Payment Order Slip (receipt) PDF

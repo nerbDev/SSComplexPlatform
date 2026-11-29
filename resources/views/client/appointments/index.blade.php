@@ -9,20 +9,41 @@
     .flash.err{background:#f4e4de;color:#b4502c;border:1px solid #ecd2c8;}
 
     .view-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
-    .view-tab{font-size:13px;font-weight:700;padding:8px 14px;border-radius:10px;color:var(--ink-600);background:rgba(255,255,255,.85);border:1px solid var(--line);}
+    .view-tab{font-size:13px;font-weight:700;padding:8px 14px;border-radius:10px;color:#2a3a34;background:rgba(255,255,255,.95);border:1px solid var(--line);}
     .view-tab.active{background:var(--green-600);color:#fff;border-color:var(--green-600);}
     .view-tab .n{margin-left:6px;font-size:11px;opacity:.8;}
 
+    /* ===== Readable card over the photo background ===== */
+    .card.ap-card{
+        background:rgba(255,255,255,.97);
+        -webkit-backdrop-filter:blur(14px);
+        backdrop-filter:blur(14px);
+        border:1px solid rgba(255,255,255,.7);
+        box-shadow:0 20px 50px -20px rgba(7,35,26,.55);
+        color:#0e1c17;
+    }
+    .ap-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+    .ap-head .card-title{font-size:16px;font-weight:800;color:#0e1c17;margin:0;}
+
+    .print-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+    .print-bar .count-chip{font-size:12px;font-weight:700;padding:7px 13px;border-radius:999px;background:#eef5f1;color:#2a3a34;border:1px solid #d5e4dc;white-space:nowrap;}
+    .print-bar a{font-size:12px;font-weight:700;padding:7px 13px;border-radius:999px;border:1px solid #b9dccb;background:#fff;color:var(--green-700);white-space:nowrap;}
+    .print-bar a:hover{background:var(--green-050);}
+    .print-bar a.primary{background:var(--green-600);color:#fff;border-color:var(--green-600);}
+    .print-bar a.primary:hover{background:var(--green-700);}
+
     .ap-table{width:100%;border-collapse:collapse;min-width:860px;}
-    .ap-table th{text-align:left;font-size:11px;color:var(--ink-400);font-weight:700;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}
-    .ap-table td{padding:13px 10px;font-size:13px;border-bottom:1px solid var(--line);vertical-align:middle;}
+    .ap-table th{text-align:left;font-size:11.5px;color:#4a5a54;font-weight:700;padding:9px 10px;border-bottom:2px solid #dfe8e3;white-space:nowrap;}
+    .ap-table td{padding:13px 10px;font-size:13px;color:#0e1c17;border-bottom:1px solid #e6eeea;vertical-align:middle;}
+    .ap-table td strong{color:#0e1c17;font-weight:800;}
     .ap-table tr:last-child td{border-bottom:none;}
-    .sub{font-size:11.5px;color:var(--ink-400);font-weight:600;}
+    .ap-table tbody tr:hover{background:#f4faf7;}
+    .sub{font-size:11.5px;color:#4a5a54;font-weight:600;}
     .unit-pill{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--green-050);color:var(--green-700);border:1px solid var(--green-100);}
-    .type-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eef2f0;color:var(--ink-600);white-space:nowrap;}
+    .type-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e3ebe7;color:#2a3a34;white-space:nowrap;}
     .type-pill.free-use{background:var(--orange-100);color:#a85b1f;}
 
-    .st{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;display:inline-block;}
+    .st{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;display:inline-block;}
     .st-pending{background:var(--orange-100);color:#a85b1f;}
     .st-verified{background:#e6f0fb;color:#2b5d9b;}
     .st-payment_submitted{background:#f1e9fb;color:#6a3fa0;}
@@ -36,14 +57,19 @@
     .row-actions button,.row-actions a.btn{font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;border:1px solid transparent;white-space:nowrap;display:inline-block;}
     .btn-resched{background:var(--green-600);color:#fff;}
     .btn-resched:hover{background:var(--green-700);}
-    .btn-cancel-row{background:#fff;color:#b4502c;border-color:#f4e4de;}
+    .btn-cancel-row{background:#fff;color:#b4502c;border-color:#ecd2c8;}
     .btn-cancel-row:hover{background:#f4e4de;}
     .btn-continue{background:var(--ink-900);color:#fff;}
+    .btn-print{background:#fff;color:var(--green-700);border-color:#b9dccb;}
+    .btn-print:hover{background:var(--green-050);}
     .open-tag{display:block;font-size:11px;font-weight:700;color:#a85b1f;margin-bottom:5px;}
 
-    .pager{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12.5px;color:var(--ink-400);font-weight:600;}
-    .pager a{font-weight:700;color:var(--green-700);padding:6px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;}
-    .pager span.off{padding:6px 12px;border:1px solid var(--line);border-radius:9px;opacity:.45;}
+    .pager{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12.5px;color:#4a5a54;font-weight:600;}
+    .pager a{font-weight:700;color:var(--green-700);padding:6px 12px;border:1px solid #b9dccb;border-radius:9px;background:#fff;}
+    .pager span.off{padding:6px 12px;border:1px solid #d5ddd9;border-radius:9px;color:#4a5a54;background:#f4f6f5;opacity:.6;}
+
+    .card.ap-card .empty-state .e-title{color:#0e1c17;}
+    .card.ap-card .empty-state .e-sub{color:#4a5a54;}
 
     .ap-overlay{position:fixed;inset:0;background:rgba(7,35,26,.55);display:none;align-items:center;justify-content:center;z-index:300;padding:20px;}
     .ap-overlay.show{display:flex;}
@@ -76,10 +102,16 @@
     <a class="view-tab {{ $tab === 'history' ? 'active' : '' }}" href="{{ route('client.appointments.index', ['tab' => 'history']) }}">History <span class="n">{{ $counts['history'] }}</span></a>
 </div>
 
-<div class="card">
-    <div class="card-head">
+<div class="card ap-card">
+    <div class="ap-head">
         <div class="card-title">{{ $tab === 'history' ? 'Past appointments' : 'My appointments' }}</div>
-        <div class="dropdown-chip">{{ $appointments->total() }} {{ \Illuminate\Support\Str::plural('appointment', $appointments->total()) }}</div>
+        <div class="print-bar">
+            <span class="count-chip">{{ $appointments->total() }} {{ \Illuminate\Support\Str::plural('appointment', $appointments->total()) }}</span>
+            @if(($counts['active'] + $counts['history']) > 0)
+                <a href="{{ route('client.appointments.print-all', ['scope' => $tab]) }}" target="_blank" rel="noopener">Print this tab</a>
+                <a class="primary" href="{{ route('client.appointments.print-all', ['scope' => 'all']) }}" target="_blank" rel="noopener">Print all appointments</a>
+            @endif
+        </div>
     </div>
 
     @if(count($rows))
@@ -120,9 +152,8 @@
                                     <a class="btn btn-resched" href="{{ $row['feedback_url'] }}">Give feedback</a>
                                 @elseif($row['has_feedback'])
                                     <span class="sub">Feedback sent ✓</span>
-                                @elseif(!$row['can_cancel'] && !$row['can_reschedule'] && !$row['continue_url'])
-                                    <span class="sub">—</span>
                                 @endif
+                                <a class="btn btn-print" href="{{ route('client.appointments.print', $row['id']) }}" target="_blank" rel="noopener">Print</a>
                             </div>
                         </td>
                     </tr>
