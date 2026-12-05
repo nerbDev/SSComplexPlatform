@@ -143,9 +143,11 @@ class ReservationController extends Controller
             'expected_attendees' => ['integer', 'min:1', 'required'],
 
             'facility_id' => ['required', 'exists:facilities,id'],
-            'aircon'      => ['required', 'boolean'],
+            // Only needed when the chosen rate comes in aircon / no-aircon prices.
+            // That is checked below, once we know the facility and rate.
+            'aircon'      => ['nullable', 'boolean'],
             // free_use skips billing entirely — no rate mode to pick
-            'rate_type'   => ['required_unless:booking_type,free_use', 'required', 'in:first_3_hours,succeeding_hour,whole_day,per_hour'],
+            'rate_type'   => ['required_unless:booking_type,free_use', 'nullable', 'in:first_3_hours,succeeding_hour,whole_day,per_hour'],
             'event_date'  => ['required', 'date', 'after_or_equal:today'],
             'start_time'  => ['required', 'date_format:H:i'],
             'end_time'    => ['required', 'date_format:H:i', 'after:start_time'],
@@ -177,8 +179,23 @@ class ReservationController extends Controller
         }
 
         // free_use has no billing at all — skip pricing/rate validation entirely
+        $aircon = null;
+
         if (!$isFreeUse) {
-            $aircon = array_key_exists('aircon', $data) ? (bool) $data['aircon'] : null;
+            // Does the selected rate come in aircon / no-aircon prices?
+            $needsAircon = $facility->rates
+                ->where('rate_type', $data['rate_type'])
+                ->contains(fn ($rate) => $rate->aircon !== null);
+
+            if ($needsAircon) {
+                if (!array_key_exists('aircon', $data) || $data['aircon'] === null) {
+                    return back()
+                        ->withErrors(['aircon' => 'Please choose with or without aircon for this rate.'])
+                        ->withInput();
+                }
+                $aircon = (bool) $data['aircon'];
+            }
+
             $amount = $this->pricing->computeAmount($facility, $data['rate_type'], $aircon, $data['start_time'], $data['end_time']);
 
             if ($amount === null) {
@@ -188,7 +205,7 @@ class ReservationController extends Controller
             }
         }
 
-        $appointment = DB::transaction(function () use ($data, $facility, $request, $isFreeUse) {
+        $appointment = DB::transaction(function () use ($data, $facility, $request, $isFreeUse, $aircon) {
             $appointment = Appointment::create([
                 'user_id'            => Auth::id(),
                 'facility_id'        => $facility->id,
@@ -196,7 +213,7 @@ class ReservationController extends Controller
                 'track'              => $isFreeUse ? 'free_use' : 'paid',
                 'booking_type'       => $data['booking_type'],
                 'rate_type'          => $isFreeUse ? null : $data['rate_type'],
-                'aircon'             => $isFreeUse ? null : ($data['aircon'] ?? null),
+                'aircon'             => $aircon,
                 'status'             => 'pending',
                 'event_date'         => $data['event_date'],
                 'start_time'         => $data['start_time'],

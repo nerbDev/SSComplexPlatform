@@ -1,3 +1,5 @@
+@include('partials.app-loader')
+
 <!DOCTYPE html>
 <html lang="en">
 <head>

@@ -1,0 +1,102 @@
+/* ==========================================================
+   SSComplexPlatform - global loader
+   Only transform/opacity are animated (GPU friendly).
+   Change the two colors below to match your theme.
+   ========================================================== */
+:root {
+    --al-primary: #22a35a;   /* main ring color  (green)  */
+    --al-accent:  #f59e0b;   /* small ring accent (orange) */
+    --al-backdrop: rgba(8, 24, 16, .55);
+}
+
+/* ---------- Full-screen loader ---------- */
+.app-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;            /* above Bootstrap modals */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--al-backdrop);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .18s ease, visibility 0s linear .18s;
+}
+.app-loader.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: all;            /* blocks double-clicks while working */
+    transition: opacity .18s ease;
+}
+
+.al-box {
+    position: relative;
+    width: 124px;
+    height: 124px;
+}
+
+.al-logo {
+    position: absolute;
+    inset: 17px;
+    border-radius: 50%;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .28);
+}
+.al-logo img {
+    width: 74%;
+    height: 74%;
+    object-fit: contain;
+    display: block;
+}
+
+.al-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: al-spin 1s linear infinite;
+}
+.al-ring circle {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+.al-track { stroke: rgba(255, 255, 255, .22); }
+.al-arc   { stroke: var(--al-primary); stroke-dasharray: 150 189.3; }
+.al-dot   { stroke: var(--al-accent);  stroke-dasharray: 14 325.3; stroke-dashoffset: -178; }
+
+/* no animation work while hidden */
+.app-loader:not(.is-active) .al-ring { animation-play-state: paused; }
+
+@keyframes al-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Button state ---------- */
+.al-busy { pointer-events: none; }           /* blocks double submit */
+.al-spin::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: .5em;
+    vertical-align: -.14em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: al-spin .7s linear infinite;
+}
+
+/* ---------- Accessibility ---------- */
+.al-sr {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+    .al-ring { animation-duration: 2.4s; }
+    .al-spin::before { animation-duration: 1.6s; }
+}

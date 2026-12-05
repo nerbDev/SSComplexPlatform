@@ -436,6 +436,14 @@
                 alert('Your selected time overlaps with an existing booking. Please choose a different time.');
                 return false;
             }
+            // aircon is only needed when the chosen rate has aircon / no-aircon prices
+            if (!isFreeUse) {
+                const modes = selectedFacility.schedule[selectedRateType];
+                if (modes && !('default' in modes) && getAirconSelection() === null) {
+                    alert('Please choose with or without aircon.');
+                    return false;
+                }
+            }
         }
         return true;
     }
