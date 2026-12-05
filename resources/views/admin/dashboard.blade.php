@@ -89,6 +89,16 @@
     .bar-fill.warn{background:var(--orange-500);}
     .date-chip{font-family:inherit;font-size:12px;font-weight:700;color:var(--ink-600);background:var(--green-050);border:1px solid var(--line);padding:5px 9px;border-radius:9px;}
 
+    /* after-hours notice inside the available-hours card */
+    .hours-warn{
+        margin-top:10px;padding:9px 12px;border-radius:10px;font-size:12px;font-weight:600;
+        background:var(--orange-100);color:#a85b1f;border:1px solid rgba(239,141,61,.35);
+    }
+    .after-tag{
+        display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;
+        background:var(--orange-100);color:#a85b1f;white-space:nowrap;
+    }
+
     /* room status panel */
     .room-item{margin-bottom:16px;}
     .room-item:last-child{margin-bottom:0;}
@@ -269,7 +279,12 @@
                         <tr>
                             <td><div class="unit-cell"><span class="unit-dot" style="background: {{ $unit['color'] }}"></span>{{ $unit['name'] }}</div></td>
                             <td class="muted">{{ number_format($unit['capacity']) }} pax</td>
-                            <td class="muted">{{ $unit['booked_hours'] }} hrs</td>
+                            <td class="muted">
+                                {{ $unit['booked_hours'] }} hrs
+                                @if($unit['after_hours'] > 0)
+                                    <span class="after-tag" title="Booked time outside the operating hours ({{ $hoursWindow['label'] }}) — not counted in this table">+{{ $unit['after_hours'] }} outside hrs</span>
+                                @endif
+                            </td>
                             <td class="muted" title="Planned maintenance and blocked slots">{{ $unit['blocked_hours'] }} hrs</td>
                             <td><div class="bar-track"><div class="bar-fill {{ $unit['utilization'] >= 80 ? 'warn' : '' }}" style="width:{{ $unit['utilization'] }}%"></div></div></td>
                             <td><span class="status-pill {{ $unit['status'] === 'Open' ? 'confirmed' : 'pending' }}">{{ $unit['status'] }}</span></td>
@@ -279,7 +294,12 @@
                 </tbody>
             </table>
             </div>
-            <div class="stat-foot">Operating day {{ config('ssc.operating_hours.open', 8) }}:00 – {{ config('ssc.operating_hours.close', 20) }}:00. Bookings, planned maintenance and blocked slots all reduce availability.</div>
+            <div class="stat-foot">Operating day {{ $hoursWindow['label'] }}. Bookings, planned maintenance and blocked slots all reduce availability.</div>
+            @if($hoursWindow['has_outside'])
+                <div class="hours-warn">
+                    Some bookings on this date fall outside the operating day ({{ $hoursWindow['label'] }}), so they are not counted in these hours. Review them in the Appointment Schedule above.
+                </div>
+            @endif
         @else
             <div class="empty-state">
                 <div class="e-icon">🏟️</div>

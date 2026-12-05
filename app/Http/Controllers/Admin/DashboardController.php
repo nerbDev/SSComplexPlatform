@@ -53,8 +53,9 @@ class DashboardController extends Controller
             'weekOffset'              => $weekOffset,
             'weekLabel'               => $weekStart->format('M j') . ' – ' . $weekStart->copy()->endOfWeek()->format('M j'),
             'weekOverview'            => $this->weekOverview(),
-            'availableHours'          => $availability,
-            'roomStatus'              => array_map(fn($u) => ['name' => $u['name'], 'percent' => $u['utilization']], $availability),
+            'availableHours'          => $availability['rows'],
+            'hoursWindow'             => $availability['window'],
+            'roomStatus'              => array_map(fn($u) => ['name' => $u['name'], 'percent' => $u['utilization']], $availability['rows']),
             'asOfDate'                => $asOf->toDateString(),
             'asOfLabel'               => $asOf->isToday() ? 'Today' : $asOf->format('M j'),
             'attention'               => $this->attention(),
@@ -238,16 +239,22 @@ class DashboardController extends Controller
     /**
      * For each active facility on $date: hours taken by bookings, extra hours lost to planned maintenance
      * or blocked slots, and what is left of the operating day. Overlaps are merged so nothing is counted twice.
+     *
+     * The operating day comes from config('ssc.operating_hours') — the SAME setting the reservation form
+     * enforces, so the dashboard's maximum and the hours clients can actually book always agree.
+     *
+     * @return array{rows: array, window: array}
      */
     private function availability(Carbon $date): array
     {
-        if (!Schema::hasTable('facilities')) {
-            return [];
-        }
-
-        $open   = (int) config('ssc.operating_hours.open', 8) * 60;
-        $close  = (int) config('ssc.operating_hours.close', 20) * 60;
+        [$open, $close] = $this->operatingMinutes();
         $window = max(1, $close - $open);
+
+        $windowInfo = ['label' => $this->clock($open) . ' – ' . $this->clock($close), 'has_outside' => false];
+
+        if (!Schema::hasTable('facilities')) {
+            return ['rows' => [], 'window' => $windowInfo];
+        }
 
         $events = Schema::hasTable('appointments')
             ? DB::table('appointments')->whereDate('event_date', $date->toDateString())->whereIn('status', self::COUNTED)
@@ -263,22 +270,25 @@ class DashboardController extends Controller
             ? DB::table('unavailable_slots')->whereDate('date', $date->toDateString())->get()
             : collect();
 
-        return DB::table('facilities')->where('is_active', true)->orderBy('name')->get()->values()
+        $rows = DB::table('facilities')->where('is_active', true)->orderBy('name')->get()->values()
             ->map(function ($f, $i) use ($events, $maintenance, $blocks, $open, $close, $window) {
-                $eventIv = $events->get($f->id, collect())->map(fn($e) => [$this->minutes($e->start_time), $this->minutes($e->end_time)])->all();
+                $eventIv = $events->get($f->id, collect())->map(fn($e) => $this->interval($e, $open, $close))->all();
 
-                $otherIv = $maintenance->get($f->id, collect())->map(fn($m) => [$this->minutes($m->start_time), $this->minutes($m->end_time)])->all();
+                $otherIv = $maintenance->get($f->id, collect())->map(fn($m) => $this->interval($m, $open, $close))->all();
                 foreach ($blocks as $b) {
                     if ($b->unit !== null && $b->unit !== $f->name) {
                         continue;
                     }
-                    $otherIv[] = ($b->start_time === null && $b->end_time === null) ? [$open, $close] : [$this->minutes($b->start_time), $this->minutes($b->end_time)];
+                    $otherIv[] = $this->interval($b, $open, $close);
                 }
 
-                $booked = $this->mergedMinutes($eventIv, $open, $close);
-                $all    = $this->mergedMinutes(array_merge($eventIv, $otherIv), $open, $close);
+                $booked       = $this->mergedMinutes($eventIv, $open, $close);
+                $all          = $this->mergedMinutes(array_merge($eventIv, $otherIv), $open, $close);
                 $blockedExtra = $all - $booked;
                 $available    = $window - $all;
+
+                // bookings that sit outside the operating day (e.g. made before the hours were set)
+                $outside = max(0, $this->mergedMinutes($eventIv, 0, 24 * 60) - $booked);
 
                 return [
                     'name'            => $f->name,
@@ -286,11 +296,49 @@ class DashboardController extends Controller
                     'color'           => self::FACILITY_COLORS[$i % count(self::FACILITY_COLORS)],
                     'booked_hours'    => round($booked / 60, 1),
                     'blocked_hours'   => round($blockedExtra / 60, 1),
+                    'after_hours'     => round($outside / 60, 1),
                     'available_hours' => round($available / 60, 1),
                     'utilization'     => min(100, (int) round($all / $window * 100)),
                     'status'          => $available > 0 ? 'Open' : 'Full',
                 ];
             })->all();
+
+        $windowInfo['has_outside'] = collect($rows)->contains(fn($r) => $r['after_hours'] > 0);
+
+        return ['rows' => $rows, 'window' => $windowInfo];
+    }
+
+    /** Operating day in minutes from midnight: [open, close]. Default 7:00 AM – 11:00 PM. */
+    private function operatingMinutes(): array
+    {
+        $open  = max(0, min(23, (int) config('ssc.operating_hours.open', 7)));
+        $close = max(1, min(24, (int) config('ssc.operating_hours.close', 23)));
+
+        if ($close <= $open) {
+            [$open, $close] = [7, 23];
+        }
+
+        return [$open * 60, $close * 60];
+    }
+
+    private function clock(int $minutes): string
+    {
+        $minutes = $minutes % (24 * 60);
+
+        return Carbon::createFromTime(intdiv($minutes, 60), $minutes % 60)->format('g:i A');
+    }
+
+    /** [start, end] in minutes for any row with start_time/end_time; a missing time means "the whole window". */
+    private function interval(object $row, int $open, int $close): array
+    {
+        $start = $row->start_time ?? null;
+        $end   = $row->end_time ?? null;
+
+        if ($start === null || $end === null) {
+            return [$open, $close];
+        }
+
+        return [$this->minutes($start), $this->minutes($end)];
     }
 
     private function mergedMinutes(array $intervals, int $lo, int $hi): int

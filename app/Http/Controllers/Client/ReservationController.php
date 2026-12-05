@@ -45,6 +45,28 @@ class ReservationController extends Controller
     {
     }
 
+    /**
+     * The bookable day, shared with the admin dashboard's "Available Hours" card
+     * (config/ssc.php -> operating_hours). Default 7:00 AM – 11:00 PM.
+     */
+    private function operatingHours(): array
+    {
+        $open  = max(0, min(23, (int) config('ssc.operating_hours.open', 7)));
+        $close = max(1, min(24, (int) config('ssc.operating_hours.close', 23)));
+
+        if ($close <= $open) {
+            [$open, $close] = [7, 23];
+        }
+
+        $fmt = fn(int $h) => Carbon::createFromTime($h % 24, 0)->format('g:i A');
+
+        return [
+            'open'  => sprintf('%02d:00', $open),
+            'close' => $close >= 24 ? '23:59' : sprintf('%02d:00', $close),
+            'label' => $fmt($open) . ' – ' . $fmt($close),
+        ];
+    }
+
     public function create(): View
     {
         $facilities = Facility::with('rates')->active()->orderBy('name')->get()->map(function (Facility $facility) {
@@ -58,8 +80,14 @@ class ReservationController extends Controller
             ];
         });
 
+        $hours = $this->operatingHours();
+
         return view('client.reservations.create', [
             'facilities'                    => $facilities,
+            'openTime'                      => $hours['open'],
+            'closeTime'                     => $hours['close'],
+            'hoursLabel'                    => $hours['label'],
+            'minDate'                       => Carbon::tomorrow()->toDateString(),
             'appointmentDownpaymentPercent' => self::APPOINTMENT_DOWNPAYMENT_PERCENT,
             'cancellationRefundPercent'     => self::CANCELLATION_REFUND_PERCENT,
             'reschedulingFeePercent'        => self::RESCHEDULING_FEE_PERCENT,
@@ -134,6 +162,8 @@ class ReservationController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $hours = $this->operatingHours();
+
         $validator = Validator::make($request->all(), [
             'booking_type'       => ['required', 'in:appointment,free_use'],
             'full_name'          => ['required', 'string', 'max:255'],
@@ -148,11 +178,16 @@ class ReservationController extends Controller
             'aircon'      => ['nullable', 'boolean'],
             // free_use skips billing entirely — no rate mode to pick
             'rate_type'   => ['required_unless:booking_type,free_use', 'nullable', 'in:first_3_hours,succeeding_hour,whole_day,per_hour'],
-            'event_date'  => ['required', 'date', 'after_or_equal:today'],
-            'start_time'  => ['required', 'date_format:H:i'],
-            'end_time'    => ['required', 'date_format:H:i', 'after:start_time'],
+            'event_date'  => ['required', 'date', 'after:today'], // earliest bookable day is tomorrow
+            'start_time'  => ['required', 'date_format:H:i', 'after_or_equal:' . $hours['open']],
+            'end_time'    => ['required', 'date_format:H:i', 'after:start_time', 'before_or_equal:' . $hours['close']],
 
             'commitment_acknowledged' => ['required', 'accepted'],
+        ], [
+            'event_date.after'          => 'Bookings must be made at least 1 day in advance. Please pick tomorrow or a later date.',
+            'start_time.after_or_equal' => "Bookings are only accepted during operating hours ({$hours['label']}). Please pick a later start time.",
+            'end_time.before_or_equal'  => "Bookings are only accepted during operating hours ({$hours['label']}). Please pick an earlier end time.",
+            'end_time.after'            => 'The end time must be later than the start time on the same day.',
         ]);
 
         if ($validator->fails()) {

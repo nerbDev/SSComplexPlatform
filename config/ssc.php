@@ -41,7 +41,7 @@ return [
     |--------------------------------------------------------------------------
     | Placeholder 8 AM – 8 PM until SSC confirms the real opening hours.
     */
-    'operating_hours' => ['open' => 8, 'close' => 20],
+    'operating_hours' => ['open' => 7, 'close' => 23],
 
     /*
     |--------------------------------------------------------------------------

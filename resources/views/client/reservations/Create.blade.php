@@ -248,18 +248,20 @@
             <div class="field-row">
                 <div class="field">
                     <label>Event Date</label>
-                    <input type="date" name="event_date" id="eventDate" value="{{ old('event_date') }}" required>
+                    <input type="date" name="event_date" id="eventDate" value="{{ old('event_date') }}" min="{{ $minDate }}" required>
                 </div>
                 <div class="field"></div>
                 <div class="field">
                     <label>Start Time</label>
-                    <input type="time" name="start_time" id="startTime" value="{{ old('start_time') }}" required>
+                    <input type="time" name="start_time" id="startTime" value="{{ old('start_time') }}" min="{{ $openTime }}" max="{{ $closeTime }}" required>
                 </div>
                 <div class="field">
                     <label>End Time</label>
-                    <input type="time" name="end_time" id="endTime" value="{{ old('end_time') }}" required>
+                    <input type="time" name="end_time" id="endTime" value="{{ old('end_time') }}" min="{{ $openTime }}" max="{{ $closeTime }}" required>
                 </div>
             </div>
+
+            <div style="font-size:12px;font-weight:600;color:var(--ink-600);margin:-4px 0 14px;">Bookings are accepted between {{ $hoursLabel }}.</div>
 
             <div class="availability-panel" id="availabilityPanel"></div>
 
@@ -430,6 +432,13 @@
             }
             if (wholeDayBlocked) {
                 alert('This facility is not available on the selected date.');
+                return false;
+            }
+            const startVal = document.getElementById('startTime').value;
+            const endVal = document.getElementById('endTime').value;
+            if (startVal && endVal && endVal <= startVal) {
+                alert('End time must be later than the start time on the same day. Check AM/PM.');
+                document.getElementById('endTime').focus();
                 return false;
             }
             if (hasTimeConflict()) {
