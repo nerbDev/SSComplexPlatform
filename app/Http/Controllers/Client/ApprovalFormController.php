@@ -24,11 +24,11 @@ class ApprovalFormController extends Controller
         abort_unless($appointment->user_id === Auth::id(), 403);
 
         if ($appointment->track !== 'free_use') {
-            return redirect()->route('client.dashboard')->with('status', 'This isn\'t a free-use booking.');
+            return redirect()->route('client.dashboard')->with('error', 'This isn\'t a free-use booking.');
         }
 
         if ($appointment->status !== 'verified') {
-            return redirect()->route('client.dashboard')->with('status', 'This booking isn\'t ready for document attachment yet.');
+            return redirect()->route('client.dashboard')->with('error', 'This booking isn\'t ready for document attachment yet.');
         }
 
         $validator = Validator::make($request->all(), [
@@ -54,6 +54,6 @@ class ApprovalFormController extends Controller
 
         return redirect()
             ->route('client.dashboard')
-            ->with('status', 'Approval form attached. Staff will review it next.');
+            ->with('status', "You've successfully attached the approval form. Staff will review it next.");
     }
-}   
+}

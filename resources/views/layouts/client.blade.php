@@ -1,3 +1,4 @@
+@include('partials.ssc-toast')
 @include('partials.app-loader')
 
 <!DOCTYPE html>

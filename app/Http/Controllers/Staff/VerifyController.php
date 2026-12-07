@@ -42,10 +42,12 @@ class VerifyController extends Controller
                 'id'                  => $a->id,
                 'client_name'         => trim(($a->client->first_name ?? '') . ' ' . ($a->client->last_name ?? '')) ?: 'Unnamed client',
                 'contact_number'      => $a->client->phone_number ?? '—',
+                'barangay'            => $a->barangay,
                 'notes'               => $a->notes,
                 'activity'            => $a->activity_title,
                 'facility'            => $a->facility->name ?? '—',
                 'date_time'           => Carbon::parse($a->event_date)->format('M j, Y') . ' · ' . Carbon::parse($a->start_time)->format('g:i A'),
+                'end_time'            => $a->end_time ? Carbon::parse($a->end_time)->format('g:i A') : '—',
                 'track'               => $a->track,
                 'type_label'          => self::TYPE_LABELS[$a->booking_type] ?? ucfirst($a->booking_type),
                 'expected_attendees'  => $a->expected_attendees,
@@ -72,7 +74,7 @@ class VerifyController extends Controller
     private function transition(Appointment $appointment, string $expectedFrom, string $to, string $auditAction, ?string $note = null): RedirectResponse
     {
         if ($appointment->status !== $expectedFrom) {
-            return back()->with('status', 'That request has already been actioned — refresh to see its current status.');
+            return back()->with('error', 'That request has already been actioned — refresh to see its current status.');
         }
 
         $appointment->update([
@@ -84,10 +86,10 @@ class VerifyController extends Controller
 
         AuditLog::record($auditAction, $appointment, "Staff set status to {$to}" . ($note ? " — {$note}" : ''));
 
-        $labels = ['verified' => 'Verified', 'cancelled' => 'Cancelled', 'rescheduled' => 'Marked as rescheduled'];
+        $labels = ['verified' => 'verified', 'cancelled' => 'cancelled', 'rescheduled' => 'marked as rescheduled'];
 
         return redirect()
             ->route('staff.verify.index')
-            ->with('status', "{$appointment->activity_title} — {$labels[$to]}.");
+            ->with('status', "You've successfully {$labels[$to]} \"{$appointment->activity_title}\".");
     }
 }

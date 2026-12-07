@@ -1,3 +1,4 @@
+@include('partials.ssc-toast')
 @include('partials.app-loader')
 
 <!DOCTYPE html>
@@ -430,12 +431,6 @@
             <div class="icon-btn">🔔<span class="dot"></span></div>
         </div>
     </div>
-
-    @if(session('status'))
-        <div class="dropdown-chip" style="margin-bottom:18px;background:var(--green-100);color:var(--green-700);border-color:var(--green-500);font-weight:700;">
-            {{ session('status') }}
-        </div>
-    @endif
 
     @yield('content')
 </main>

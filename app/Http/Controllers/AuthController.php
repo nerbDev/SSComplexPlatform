@@ -59,16 +59,16 @@ class AuthController extends Controller
 
         AuditLog::record('auth.login', Auth::user(), 'Signed in as ' . Auth::user()->role . (Auth::user()->admin_type ? ' (' . Auth::user()->admin_type . ')' : ''));
 
+        $welcome = 'Successfully logged in!';
+
         if (Auth::user()->role === 'admin') {
-            return redirect()->route('admin.dashboard');
+            return redirect()->route('admin.dashboard')->with('status', $welcome);
         }
-
         if (Auth::user()->role === 'staff') {
-            return redirect()->route('staff.dashboard');
+            return redirect()->route('staff.dashboard')->with('status', $welcome);
         }
-
         if (Auth::user()->role === 'client') {
-            return redirect()->route('client.dashboard');
+            return redirect()->route('client.dashboard')->with('status', $welcome);
         }
 
         return redirect()->intended(route('landing'));
@@ -110,7 +110,10 @@ class AuthController extends Controller
 
         AuditLog::record('auth.registered', $user, 'New client account registered');
 
-        return redirect()->route('landing');
+        $request->session()->regenerate();
+
+        // New sign-ups are always clients, so they go straight to the client dashboard.
+        return redirect()->route('client.dashboard')->with('status', 'Account created. Welcome to SSC!');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -123,6 +126,6 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('landing');
+        return redirect()->route('landing')->with('status', 'You have been logged out.');
     }
 }

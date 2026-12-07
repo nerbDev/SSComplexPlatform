@@ -98,8 +98,11 @@ class GoogleAuthController extends Controller
             $created ? 'New client account created with Google'
                      : ($linked ? 'Signed in with Google (Google linked to the existing account)' : 'Signed in with Google')
         );
+        $welcome = $created
+            ? 'Account created with Google. Welcome to SSC!'
+            : 'Successfully logged in with Google!';
 
-        return redirect()->route($this->home($user));
+        return redirect()->route($this->home($user))->with('status', $welcome);
     }
 
     private function home(User $user): string

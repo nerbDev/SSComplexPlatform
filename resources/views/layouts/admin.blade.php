@@ -1,3 +1,4 @@
+@include('partials.ssc-toast')
 @include('partials.app-loader')
 
 <!DOCTYPE html>
@@ -548,11 +549,6 @@
         </div>
     </div>
 
-    @if(session('focus_status'))
-        <div class="dropdown-chip" style="margin-bottom:18px;background:var(--green-100);color:var(--green-700);border-color:var(--green-500);font-weight:700;cursor:default;">
-            {{ session('focus_status') }}
-        </div>
-    @endif
 
     @yield('content')
 </main>

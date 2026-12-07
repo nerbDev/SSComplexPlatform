@@ -51,6 +51,6 @@ class StaffController extends Controller
             'role'         => 'staff',
         ]);
 
-        return back()->with('status', 'Staff account created.');
+        return back()->with('status', "You've successfully created the staff account for {$data['first_name']} {$data['last_name']}.");
     }
 }

@@ -38,7 +38,7 @@ class PosterController extends Controller
 
         Poster::create($data);
 
-        return back()->with('status', 'Poster added.');
+        return back()->with('status', "You've successfully added the poster \"{$data['title']}\".");
     }
 
     public function update(Request $request, Poster $poster): RedirectResponse
@@ -54,17 +54,19 @@ class PosterController extends Controller
 
         $poster->update($data);
 
-        return back()->with('status', 'Poster updated.');
+        return back()->with('status', "You've successfully edited the poster \"{$poster->title}\".");
     }
 
     public function destroy(Poster $poster): RedirectResponse
     {
+        $title = $poster->title;
+
         if ($poster->image_path) {
             Storage::disk('public')->delete($poster->image_path);
         }
         $poster->delete();
 
-        return back()->with('status', 'Poster removed.');
+        return back()->with('status', "You've successfully deleted the poster \"{$title}\".");
     }
 
     private function validated(Request $request, ?int $ignoreId = null): array

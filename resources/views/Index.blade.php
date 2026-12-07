@@ -1,3 +1,5 @@
+@include('partials.ssc-toast')
+
 <style>
 
 :root {

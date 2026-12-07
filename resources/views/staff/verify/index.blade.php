@@ -174,6 +174,7 @@
             ['Activity', row.activity],
             ['Facility', row.facility],
             ['Date & Time', row.date_time],
+            ['End Time', row.end_time],
             ['Type', row.type_label],
             ['Expected Attendees', row.expected_attendees ?? '—'],
         ];

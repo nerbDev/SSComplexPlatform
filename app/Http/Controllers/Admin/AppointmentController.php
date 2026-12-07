@@ -79,9 +79,9 @@ class AppointmentController extends Controller
             "Admin moved appointment from {$from} to scheduled" . ($note ? " — {$note}" : '')
         );
 
-        return redirect()
-            ->route('admin.appointments.scheduled')
-            ->with('status', "{$appointment->activity_title} — added to Scheduled Appointments.");
+       return back()
+        ->with('error', 'That appointment is not ready to schedule — refresh to see its current status.')
+        ->with('status', "You've successfully scheduled \"{$appointment->activity_title}\".");
     }
 
     private function listing(Request $request, string $mode): View
