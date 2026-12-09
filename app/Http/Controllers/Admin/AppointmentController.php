@@ -25,10 +25,10 @@ use Illuminate\View\View;
 class AppointmentController extends Controller
 {
     /** Statuses the admin is allowed to schedule from. */
-    private const SCHEDULABLE = ['receipt_confirmed', 'form_submitted'];
+    public const SCHEDULABLE = ['receipt_confirmed', 'form_submitted'];
 
     /** Filter chips, in pipeline order. key => label */
-    private const STATUS_LABELS = [
+    public const STATUS_LABELS = [
         'pending'           => 'Pending',
         'verified'          => 'Verified',
         'payment_submitted' => 'Payment submitted',
@@ -40,7 +40,7 @@ class AppointmentController extends Controller
         'cancelled'         => 'Cancelled',
     ];
 
-    private const TYPE_LABELS = [
+    public const TYPE_LABELS = [
         'appointment'      => 'Appointment',
         'room_reservation' => 'Room Reservation',
         'free_use'         => 'Free Use',

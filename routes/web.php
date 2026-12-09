@@ -36,6 +36,8 @@ use App\Http\Controllers\Staff\VisitorLogController as StaffVisitorLogController
 use App\Http\Controllers\KioskController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\AppointmentPrintController;
+use App\Http\Controllers\Admin\AppointmentPrintController as AdminAppointmentPrintController;
+use App\Http\Controllers\Admin\AppointmentDeleteAllController as AdminAppointmentDeleteAllController;
 
 // route to view admin dashboard
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
@@ -51,6 +53,14 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('/appointments', [AdminAppointmentController::class, 'index'])->name('appointments.index');
     Route::get('/appointments/scheduled', [AdminAppointmentController::class, 'scheduled'])->name('appointments.scheduled');
     Route::post('/appointments/{appointment}/schedule', [AdminAppointmentController::class, 'schedule'])->name('appointments.schedule');
+
+    // Printing (keep /print above any /appointments/{appointment} GET route)
+    Route::get('/appointments/print', [AdminAppointmentPrintController::class, 'all'])->name('appointments.print-all');
+    Route::get('/appointments/{appointment}/print', [AdminAppointmentPrintController::class, 'show'])->name('appointments.print');
+
+    // Delete all, confirmed by an emailed code
+    Route::post('/appointments/delete-all/otp', [AdminAppointmentDeleteAllController::class, 'sendOtp'])->middleware('throttle:5,1')->name('appointments.delete-all.otp');
+    Route::delete('/appointments/delete-all', [AdminAppointmentDeleteAllController::class, 'destroy'])->middleware('throttle:10,1')->name('appointments.delete-all');
 
     // Staff assignment for status=scheduled appointments (assign / cancel / edit any time).
     Route::get('/appointments/{appointment}/staff', [AppointmentStaffController::class, 'index'])->name('appointments.staff.index');
@@ -239,3 +249,4 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 // Forgot password: emailed one-time code (used by the modal on the sign-in page)
 Route::post('/account/password/otp', [PasswordOtpController::class, 'send'])->middleware('throttle:6,1')->name('password.otp.send');
 Route::post('/account/password/reset', [PasswordOtpController::class, 'reset'])->middleware('throttle:10,1')->name('password.otp.reset');
+
