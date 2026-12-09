@@ -235,7 +235,7 @@
         {{-- ================= STEP 2: ROOM & BILLING ================= --}}
         <div class="step-panel card" data-step="2">
             <div class="card-title" style="margin-bottom:16px;">Pick a room & mode of rent</div>
-
+        @include('partials.blocked-dates', ['compact' => true, 'limit' => 5, 'title' => 'Closed dates & hours'])
             <div class="facility-grid" id="facilityGrid"></div>
             <input type="hidden" name="facility_id" id="facilityIdInput">
             <input type="hidden" name="rate_type" id="rateTypeInput">
@@ -566,25 +566,40 @@
             .catch(() => { availabilityPanel.classList.remove('show'); });
     }
 
-    function renderAvailabilityPanel(data) {
-        availabilityPanel.classList.add('show');
-        availabilityPanel.classList.remove('blocked', 'ok');
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-        if (data.whole_day_blocked) {
-            availabilityPanel.classList.add('blocked');
-            availabilityPanel.innerHTML = `<div class="av-title">Not available on this date</div>${data.block_reason || 'This facility is closed on the selected date.'}`;
-            return;
+        function renderAvailabilityPanel(data) {
+            availabilityPanel.classList.add('show');
+            availabilityPanel.classList.remove('blocked', 'ok');
+
+            if (data.whole_day_blocked) {
+                availabilityPanel.classList.add('blocked');
+                availabilityPanel.innerHTML = `<div class="av-title">Not available on this date</div>${esc(data.block_reason) || 'This facility is closed on the selected date.'}`;
+                return;
+            }
+
+            const booked = data.booked_ranges || [];
+            const closed = data.blocks || [];
+
+            if (!booked.length && !closed.length) {
+                availabilityPanel.classList.add('ok');
+                availabilityPanel.innerHTML = `<div class="av-title">Fully open on this date</div>No existing bookings or closures for ${esc(selectedFacility.name)} on this date.`;
+                return;
+            }
+
+            let html = '';
+            if (closed.length) {
+                html += `<div class="av-title">Closed hours</div>` + closed.map(r =>
+                    `<span class="busy-chip" style="background:rgba(180,80,44,.15);color:#a04a26;">${r.start}–${r.end}${r.reason ? ' · ' + esc(r.reason) : ''}</span>`
+                ).join('');
+            }
+            if (booked.length) {
+                html += `<div class="av-title" style="margin-top:${closed.length ? 10 : 0}px;">Already booked</div>` +
+                    booked.map(r => `<span class="busy-chip">${r.start}–${r.end}</span>`).join('');
+            }
+            html += `<div style="margin-top:6px;">Pick a start/end time outside these ranges.</div>`;
+            availabilityPanel.innerHTML = html;
         }
-
-        if (!data.busy_ranges || data.busy_ranges.length === 0) {
-            availabilityPanel.classList.add('ok');
-            availabilityPanel.innerHTML = `<div class="av-title">Fully open on this date</div>No existing bookings for ${selectedFacility.name} on this date.`;
-            return;
-        }
-
-        const chips = data.busy_ranges.map(r => `<span class="busy-chip">${r.start}–${r.end}</span>`).join('');
-        availabilityPanel.innerHTML = `<div class="av-title">Already booked on this date</div>${chips}<div style="margin-top:6px;">Pick a start/end time outside these ranges.</div>`;
-    }
 
     function hasTimeConflict() {
         const start = document.getElementById('startTime').value;

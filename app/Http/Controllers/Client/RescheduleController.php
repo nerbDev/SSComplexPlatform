@@ -452,7 +452,9 @@ class RescheduleController extends Controller
 
         foreach ($blocks['ranges'] as $r) {
             if ($r['start'] < substr($end, 0, 5) && $r['end'] > substr($start, 0, 5)) {
-                return 'The facility is unavailable during part of that time.';
+                $why = !empty($r['reason']) ? " ({$r['reason']})" : '';
+
+                return "The facility is closed from {$r['start']} to {$r['end']} on that date{$why}.";
             }
         }
 

@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
+use App\Models\BlockedDate;
 
 class ReservationController extends Controller
 {
@@ -107,48 +108,35 @@ class ReservationController extends Controller
             'date'        => ['required', 'date'],
         ]);
 
-        $facilityId = $request->integer('facility_id');
+        $facility = Facility::findOrFail($request->integer('facility_id'));
         $date = $request->string('date');
 
-        $busyRanges = Appointment::forFacilityOnDate($facilityId, $date)
+        $booked = Appointment::forFacilityOnDate($facility->id, $date)
             ->whereIn('status', self::ACTIVE_STATUSES)
             ->orderBy('start_time')
             ->get(['start_time', 'end_time'])
-            ->map(fn($a) => [
+            ->map(fn ($a) => [
                 'start' => substr($a->start_time, 0, 5),
                 'end'   => substr($a->end_time, 0, 5),
-            ]);
+            ])->values();
 
-        $wholeDayBlocked = false;
-        $blockReason = null;
+        $blocks = BlockedDate::forFacilityOnDate($facility->name, $date)->orderBy('start_time')->get();
 
-        if (Schema::hasTable('unavailable_slots')) {
-            $blocks = DB::table('unavailable_slots')
-                ->whereDate('date', $date)
-                ->where(function ($q) use ($facilityId) {
-                    $q->whereNull('unit')->orWhere('unit', function ($sub) use ($facilityId) {
-                        $sub->select('name')->from('facilities')->where('id', $facilityId);
-                    });
-                })
-                ->get();
+        $wholeDay = $blocks->first(fn ($b) => $b->isWholeDay());
+        $partial  = $blocks->reject(fn ($b) => $b->isWholeDay())->values();
 
-            foreach ($blocks as $block) {
-                if (is_null($block->start_time) && is_null($block->end_time)) {
-                    $wholeDayBlocked = true;
-                    $blockReason = $block->reason ?? 'Not available on this date.';
-                } else {
-                    $busyRanges->push([
-                        'start' => substr($block->start_time, 0, 5),
-                        'end'   => substr($block->end_time, 0, 5),
-                    ]);
-                }
-            }
-        }
+        $closed = $partial->map(fn ($b) => [
+            'start'  => $b->startHm(),
+            'end'    => $b->endHm(),
+            'reason' => $b->reason,
+        ])->values();
 
         return response()->json([
-            'whole_day_blocked' => $wholeDayBlocked,
-            'block_reason'      => $blockReason,
-            'busy_ranges'       => $busyRanges->values(),
+            'whole_day_blocked' => (bool) $wholeDay,
+            'block_reason'      => $wholeDay?->reason ?: ($wholeDay ? 'Not available on this date.' : null),
+            'booked_ranges'     => $booked,                                   // appointments only, for display
+            'blocks'            => $closed,                                   // closed hours, with reasons, for display
+            'busy_ranges'       => $booked->concat($closed)->values(),        // both, for the conflict check
         ]);
     }
 

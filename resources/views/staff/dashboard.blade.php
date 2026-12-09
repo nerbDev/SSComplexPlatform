@@ -128,6 +128,10 @@
     </div>
 </div>
 
+<div style="margin-bottom:18px;">
+    @include('partials.blocked-dates', ['limit' => 6, 'title' => 'Upcoming blocked dates'])
+</div>
+
 {{-- ---------- Pending queue preview ---------- --}}
 <div class="card">
     <div class="card-head">

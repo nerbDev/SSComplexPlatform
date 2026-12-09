@@ -38,6 +38,7 @@ use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\AppointmentPrintController;
 use App\Http\Controllers\Admin\AppointmentPrintController as AdminAppointmentPrintController;
 use App\Http\Controllers\Admin\AppointmentDeleteAllController as AdminAppointmentDeleteAllController;
+use App\Http\Controllers\Admin\BlockedDateController;
 
 // route to view admin dashboard
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
@@ -77,6 +78,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
     Route::get('/audit-trail', [AuditTrailController::class, 'index'])->name('audit.index');
     Route::get('/audit-trail/export', [AuditTrailController::class, 'export'])->name('audit.export');
+
+        // Blocked dates (whole day or specific hours) — both admin types.
+    Route::resource('blocked-dates', BlockedDateController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->parameters(['blocked-dates' => 'blockedDate']);
 });
 
 // ---------------------------------------------------------------------------------------------

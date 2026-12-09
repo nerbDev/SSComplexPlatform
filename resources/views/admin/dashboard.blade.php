@@ -333,6 +333,14 @@
     </div>
 </div>
 
+<div style="margin-bottom:18px;">
+    @include('partials.blocked-dates', [
+        'limit'     => 6,
+        'title'     => 'Upcoming blocked dates',
+        'manageUrl' => route('admin.blocked-dates.index'),
+    ])
+</div>
+
 <div class="grid-2c">
     {{-- Needs attention (shared + focus-area items) --}}
     <div class="card">
