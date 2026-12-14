@@ -135,6 +135,7 @@
         .workspace .ws-label{color:rgba(234,246,240,.6);font-size:11px;display:block;}
         .workspace .ws-name{font-weight:700;}
 
+        /* ---------- Sidebar search (live filter) ---------- */
         .search-box{
             display:flex;align-items:center;gap:9px;
             background:rgba(255,255,255,.07);
@@ -143,13 +144,46 @@
             padding:10px 12px;
             font-size:13px;
             color:rgba(234,246,240,.65);
+            transition:border-color .18s ease, background .18s ease, box-shadow .18s ease;
         }
-        .search-box .s-ic{font-size:13px;opacity:.8;}
+        .search-box:focus-within{
+            background:rgba(255,255,255,.11);
+            border-color:rgba(31,174,116,.75);
+            box-shadow:0 0 0 3px rgba(31,174,116,.2);
+        }
+        .search-box .s-ic{font-size:13px;opacity:.8;flex-shrink:0;}
+        .search-box input{
+            flex:1;min-width:0;
+            background:transparent;border:none;outline:none;
+            color:#eaf6f0;font-family:inherit;font-size:13px;font-weight:600;
+            padding:0;
+        }
+        .search-box input::placeholder{color:rgba(234,246,240,.55);font-weight:500;}
         .search-box kbd{
             margin-left:auto;font-family:inherit;font-size:10px;
             background:rgba(255,255,255,.1);
-            padding:2px 6px;border-radius:6px;color:#d3e2db;
+            padding:2px 6px;border-radius:6px;color:#d3e2db;flex-shrink:0;
         }
+        .search-clear{
+            display:none;flex-shrink:0;
+            width:20px;height:20px;border-radius:7px;
+            background:rgba(255,255,255,.12);border:none;
+            color:#eaf6f0;font-size:10px;cursor:pointer;
+            align-items:center;justify-content:center;
+        }
+        .search-clear:hover{background:rgba(255,255,255,.22);}
+        .search-box.has-value kbd{display:none;}
+        .search-box.has-value .search-clear{display:flex;}
+        .search-empty{
+            display:none;
+            padding:14px 12px;border-radius:14px;
+            background:rgba(255,255,255,.06);
+            border:1px dashed rgba(255,255,255,.18);
+            font-size:12.5px;font-weight:600;color:rgba(234,246,240,.7);
+            text-align:center;
+        }
+        .search-empty.show{display:block;}
+        .is-hidden{display:none !important;}
 
         .nav-group{display:flex;flex-direction:column;}
         .nav-section-label{
@@ -338,6 +372,8 @@
             .page-title{font-size:19px;}
             .card{padding:16px;}
             .topbar-actions{gap:10px;}
+            /* 16px stops iOS from zooming the page when the search box is focused */
+            .search-box input{font-size:16px;}
         }
     </style>
     @stack('styles')
@@ -366,32 +402,37 @@
         </div>
     </div>
 
-    <div class="search-box">
+    {{-- Live sidebar search: filters the modules below as you type.
+         Enter opens the first match, Esc clears, Ctrl/Cmd+K focuses it from anywhere. --}}
+    <div class="search-box" id="sidebarSearchBox" role="search">
         <span class="s-ic">🔍</span>
-        <span>Search for...</span>
-        <kbd>⌘F</kbd>
+        <input type="text" id="sidebarSearch" placeholder="Search modules..." autocomplete="off" spellcheck="false" aria-label="Search sidebar modules">
+        <button type="button" class="search-clear" id="sidebarSearchClear" aria-label="Clear search">✕</button>
+        <kbd id="searchHint">Ctrl K</kbd>
     </div>
 
     <div class="nav-group">
         <div class="nav-section-label">NAVIGATION</div>
         <nav class="nav">
-            <a class="nav-item {{ request()->routeIs('staff.dashboard') ? 'active' : '' }}" href="{{ route('staff.dashboard') }}"><span class="ic">▦</span> Dashboard</a>
-            <a class="nav-item {{ request()->routeIs('staff.verify*') ? 'active' : '' }}" href="{{ route('staff.verify.index') }}"><span class="ic">✔</span> Verify @if(($pendingVerificationCount ?? 0) > 0)<span class="badge">{{ $pendingVerificationCount }}</span>@endif</a>
-            <a class="nav-item {{ request()->routeIs('staff.assignments*') ? 'active' : '' }}" href="{{ route('staff.assignments.index') }}"><span class="ic">🗓</span> My Assignments</a>
+            <a class="nav-item {{ request()->routeIs('staff.dashboard') ? 'active' : '' }}" href="{{ route('staff.dashboard') }}" data-keywords="home overview"><span class="ic">▦</span> Dashboard</a>
+            <a class="nav-item {{ request()->routeIs('staff.verify*') ? 'active' : '' }}" href="{{ route('staff.verify.index') }}" data-keywords="pending approve review requests appointments cancel reschedule"><span class="ic">✔</span> Verify @if(($pendingVerificationCount ?? 0) > 0)<span class="badge">{{ $pendingVerificationCount }}</span>@endif</a>
+            <a class="nav-item {{ request()->routeIs('staff.assignments*') ? 'active' : '' }}" href="{{ route('staff.assignments.index') }}" data-keywords="assigned schedule events team appointments"><span class="ic">🗓</span> My Assignments</a>
         </nav>
     </div>
 
     <div class="nav-group">
         <div class="nav-section-label">FIELD WORK</div>
         <nav class="nav">
-            <a class="nav-item {{ request()->routeIs('staff.reports*') ? 'active' : '' }}" href="{{ route('staff.reports.index') }}"><span class="ic">🛠</span> Reports</a>
-            <a class="nav-item {{ request()->routeIs('staff.visitors*') ? 'active' : '' }}" href="{{ route('staff.visitors.index') }}"><span class="ic">🚪</span> Visitor Log</a>
-            <a class="nav-item {{ request()->routeIs('staff.inventory*') ? 'active' : '' }}" href="{{ route('staff.inventory.index') }}"><span class="ic">📦</span> Inventory</a>
+            <a class="nav-item {{ request()->routeIs('staff.reports*') ? 'active' : '' }}" href="{{ route('staff.reports.index') }}" data-keywords="incident damage maintenance issue facility report"><span class="ic">🛠</span> Reports</a>
+            <a class="nav-item {{ request()->routeIs('staff.visitors*') ? 'active' : '' }}" href="{{ route('staff.visitors.index') }}" data-keywords="visitors sign in sign out log entry"><span class="ic">🚪</span> Visitor Log</a>
+            <a class="nav-item {{ request()->routeIs('staff.inventory*') ? 'active' : '' }}" href="{{ route('staff.inventory.index') }}" data-keywords="equipment stock items check count"><span class="ic">📦</span> Inventory</a>
         </nav>
     </div>
 
+    <div class="search-empty" id="searchEmpty">No matching modules</div>
+
     <div class="sidebar-bottom">
-        <a class="nav-item {{ request()->routeIs('staff.settings*') ? 'active' : '' }}" href="{{ route('staff.settings.edit') }}"><span class="ic">⚙</span> Settings</a>
+        <a class="nav-item {{ request()->routeIs('staff.settings*') ? 'active' : '' }}" href="{{ route('staff.settings.edit') }}" data-keywords="account profile password avatar"><span class="ic">⚙</span> Settings</a>
         <div class="user-chip">
             <div class="avatar">
                 @if(auth()->user()->avatar_path)<img src="{{ asset('storage/' . ltrim(auth()->user()->avatar_path, '/')) }}" alt="">@else{{ strtoupper(substr(auth()->user()->first_name ?? 'S', 0, 1)) }}@endif
@@ -442,6 +483,7 @@
         document.body.style.overflow = 'hidden';
     }
     function closeSidebar(){
+        if (window.resetSidebarSearch) window.resetSidebarSearch();
         document.getElementById('sidebar').classList.remove('open');
         document.getElementById('sidebarOverlay').classList.remove('show');
         document.body.style.overflow = '';
@@ -458,6 +500,83 @@
     document.addEventListener('keydown', function(e){
         if (e.key === 'Escape'){ closeLogoutModal(); closeSidebar(); }
     });
+
+    /* ---------- Sidebar search ---------- */
+    (function(){
+        const input    = document.getElementById('sidebarSearch');
+        if (!input) return;
+        const box      = document.getElementById('sidebarSearchBox');
+        const clearBtn = document.getElementById('sidebarSearchClear');
+        const empty    = document.getElementById('searchEmpty');
+        const hint     = document.getElementById('searchHint');
+        const items    = Array.from(document.querySelectorAll('#sidebar a.nav-item'));
+        const groups   = Array.from(document.querySelectorAll('#sidebar .nav-group'));
+
+        // show the right shortcut label for the platform
+        if (hint && /Mac|iPhone|iPad/i.test(navigator.platform || '')) hint.textContent = '⌘K';
+
+        // searchable text = visible label + data-keywords
+        items.forEach(function(el){
+            el._search = ((el.textContent || '') + ' ' + (el.dataset.keywords || ''))
+                .toLowerCase().replace(/\s+/g, ' ').trim();
+        });
+
+        function runFilter(){
+            const q     = input.value.trim().toLowerCase();
+            const terms = q.split(' ').filter(Boolean);
+            let shown   = 0;
+
+            box.classList.toggle('has-value', input.value.length > 0);
+
+            items.forEach(function(el){
+                const match = terms.every(function(t){ return el._search.indexOf(t) !== -1; });
+                el.classList.toggle('is-hidden', !match);
+                if (match) shown++;
+            });
+
+            // hide a whole section (label included) when none of its modules match
+            groups.forEach(function(g){
+                g.classList.toggle('is-hidden', !g.querySelector('a.nav-item:not(.is-hidden)'));
+            });
+
+            empty.classList.toggle('show', terms.length > 0 && shown === 0);
+        }
+
+        function reset(){
+            input.value = '';
+            runFilter();
+        }
+        window.resetSidebarSearch = reset;
+
+        input.addEventListener('input', runFilter);
+
+        input.addEventListener('keydown', function(e){
+            if (e.key === 'Enter'){
+                e.preventDefault();
+                if (!input.value.trim()) return;
+                const first = items.find(function(el){ return !el.classList.contains('is-hidden') && el.href; });
+                if (first) window.location.href = first.href;
+            } else if (e.key === 'Escape' && input.value){
+                // first Esc clears the search; a second Esc closes the sidebar
+                e.stopPropagation();
+                reset();
+            }
+        });
+
+        clearBtn.addEventListener('click', function(){
+            reset();
+            input.focus();
+        });
+
+        // Ctrl/Cmd + K: open the sidebar and jump to the search box
+        document.addEventListener('keydown', function(e){
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){
+                e.preventDefault();
+                openSidebar();
+                setTimeout(function(){ input.focus(); input.select(); }, 60);
+            }
+        });
+    })();
 </script>
 @stack('scripts')
 </body>
