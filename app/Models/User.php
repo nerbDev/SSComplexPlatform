@@ -37,4 +37,15 @@ class User extends Authenticatable
     {
         return trim("{$this->first_name} {$this->last_name}");
     }
+
+        public function homeRoute(): string
+    {
+        return match ($this->role) {
+            'admin' => 'admin.dashboard',
+            'staff' => 'staff.dashboard',
+            default => 'client.dashboard',
+        };
+    }
+
+
 }

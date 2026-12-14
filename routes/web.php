@@ -41,7 +41,7 @@ use App\Http\Controllers\Admin\AppointmentDeleteAllController as AdminAppointmen
 use App\Http\Controllers\Admin\BlockedDateController;
 
 // route to view admin dashboard
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function ()  {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/schedule', [DashboardController::class, 'schedule'])->name('dashboard.schedule'); // JSON for the day tabs
 
@@ -255,4 +255,10 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 // Forgot password: emailed one-time code (used by the modal on the sign-in page)
 Route::post('/account/password/otp', [PasswordOtpController::class, 'send'])->middleware('throttle:6,1')->name('password.otp.send');
 Route::post('/account/password/reset', [PasswordOtpController::class, 'reset'])->middleware('throttle:10,1')->name('password.otp.reset');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/account', [AuthController::class, 'show'])->name('account.show');
+    Route::post('/account/login', [AuthController::class, 'login'])->name('account.login');
+    Route::post('/account/register', [AuthController::class, 'register'])->name('account.register');
+});
 
