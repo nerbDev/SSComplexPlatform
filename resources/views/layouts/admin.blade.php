@@ -301,7 +301,24 @@
         .focus-opt.current{background:rgba(31,174,116,.3);border-color:rgba(255,255,255,.16);color:#fff;cursor:default;}
         .focus-opt .tick{margin-left:auto;opacity:0;font-size:12px;}
         .focus-opt.current .tick{opacity:1;}
-
+        
+        /* ---------- Account Settings dropdown ---------- */
+        .acct-toggle{
+            width:100%;background:transparent;font-family:inherit;text-align:left;
+        }
+        .acct-toggle .chev{
+            margin-left:auto;font-size:11px;opacity:.8;transition:transform .2s ease;
+        }
+        .acct-menu.open .acct-toggle .chev{transform:rotate(180deg);}
+        .acct-sub{
+            display:none;flex-direction:column;gap:4px;
+            margin:4px 0 0 18px;padding-left:10px;
+            border-left:1px solid rgba(255,255,255,.14);
+        }
+        .acct-menu.open .acct-sub,
+        .acct-menu.search-open .acct-sub{display:flex;}
+        .acct-sub .nav-item{padding:5px 10px;font-size:13px;}
+        .acct-sub .nav-item .ic{width:28px;height:28px;font-size:13px;}
         @media (prefers-reduced-motion: reduce){
             .sidebar,.sidebar.open,.nav-item,.nav-item .ic{transition:none;}
             .nav-item:hover{transform:none;}
@@ -545,19 +562,20 @@
 
     <div class="search-empty" id="searchEmpty">No matching modules</div>
 
-    <div class="sidebar-bottom">
-        <a class="nav-item {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings.edit') }}" data-keywords="account profile password avatar"><span class="ic">⚙</span> Settings</a>
-        <div class="user-chip">
-            <div class="avatar">
-                @if(auth()->user()->avatar_path)<img src="{{ asset('storage/' . ltrim(auth()->user()->avatar_path, '/')) }}" alt="">@else{{ strtoupper(substr(auth()->user()->first_name ?? 'A', 0, 1)) }}@endif
+        @php $acctOpen = request()->routeIs('admin.settings*') || request()->routeIs('admin.accounts*'); @endphp
+        <div class="acct-menu {{ $acctOpen ? 'open' : '' }}" id="acctMenu">
+            <button type="button" class="nav-item acct-toggle" onclick="toggleAcct()" aria-expanded="{{ $acctOpen ? 'true' : 'false' }}" aria-controls="acctSub">
+                <span class="ic">⚙</span> Account Settings <span class="chev">▾</span>
+            </button>
+            <div class="acct-sub" id="acctSub">
+                <a class="nav-item {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings.edit') }}" data-keywords="account settings profile password avatar admin">
+                    <span class="ic">👤</span> My Account
+                </a>
+                <a class="nav-item {{ request()->routeIs('admin.accounts*') ? 'active' : '' }}" href="{{ route('admin.accounts.index') }}" data-keywords="account settings clients staff users monitor print">
+                    <span class="ic">👥</span> Other Accounts
+                </a>
             </div>
-            <div class="u-info">
-                <div class="u-name">{{ auth()->user()->first_name ?? 'Admin User' }}</div>
-                <div class="u-id">#{{ auth()->user()->id ?? '0000' }}</div>
-            </div>
-            <button type="button" class="logout-btn" title="Log out" onclick="openLogoutModal()" aria-label="Log out">⏻</button>
         </div>
-    </div>
 </aside>
 
 <div class="modal-overlay" id="logoutModal">
@@ -603,6 +621,12 @@
         if (!box) return;
         const open = box.classList.toggle('open');
         document.getElementById('focusBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function toggleAcct(){
+    const box = document.getElementById('acctMenu');
+    if (!box) return;
+    const open = box.classList.toggle('open');
+    box.querySelector('.acct-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
     }
     function closeSidebar(){
         const focus = document.getElementById('focusSwitch');
@@ -662,6 +686,12 @@
             groups.forEach(function(g){
                 g.classList.toggle('is-hidden', !g.querySelector('a.nav-item:not(.is-hidden)'));
             });
+
+            const acct = document.getElementById('acctMenu');
+            if (acct){
+                acct.classList.toggle('search-open', terms.length > 0);
+                acct.classList.toggle('is-hidden', terms.length > 0 && !acct.querySelector('a.nav-item:not(.is-hidden)'));
+            }
 
             empty.classList.toggle('show', terms.length > 0 && shown === 0);
         }

@@ -39,12 +39,23 @@ use App\Http\Controllers\AppointmentPrintController;
 use App\Http\Controllers\Admin\AppointmentPrintController as AdminAppointmentPrintController;
 use App\Http\Controllers\Admin\AppointmentDeleteAllController as AdminAppointmentDeleteAllController;
 use App\Http\Controllers\Admin\BlockedDateController;
+use App\Http\Controllers\Admin\UserAccountController;
 
 // route to view admin dashboard
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function ()  {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/schedule', [DashboardController::class, 'schedule'])->name('dashboard.schedule'); // JSON for the day tabs
 
+
+    Route::prefix('accounts')->name('accounts.')->group(function () {
+    Route::get('/', [UserAccountController::class, 'index'])->name('index');
+    Route::get('/print', [UserAccountController::class, 'printAll'])->name('print.all');   // must stay ABOVE /{user}/...
+    Route::get('/{user}/print', [UserAccountController::class, 'printOne'])->name('print.one');
+    Route::post('/', [UserAccountController::class, 'store'])->name('store');
+    Route::put('/{user}', [UserAccountController::class, 'update'])->name('update');
+    Route::patch('/{user}/toggle', [UserAccountController::class, 'toggle'])->name('toggle');
+    Route::delete('/{user}', [UserAccountController::class, 'destroy'])->name('destroy');
+});
     // route to get posters view
     Route::resource('posters', PosterController::class)
     ->except(['show', 'create', 'edit']); // index, store, update, destroy — edit/add happen in modals on the index page
